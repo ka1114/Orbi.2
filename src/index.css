@@ -1,0 +1,425 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Albert Sans", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-orbi-purple: #55087C;
+  --color-orbi-deep: #43076E;
+  --color-orbi-night: #2B044F;
+  --color-orbi-secondary: #6E129C;
+  --color-orbi-lavender: #8B6CE8;
+  --color-orbi-fuchsia: #C026D3;
+  --color-orbi-bg: #FCF9FE;
+  --color-orbi-surface: #FFFFFF;
+  --color-orbi-tint: #F3ECFC;
+  --color-orbi-border: #E6DDF5;
+  --color-orbi-divider: #EFE9F8;
+  --color-orbi-ink: #1A0B2E;
+  --color-orbi-muted: #5B526B;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #FFFFFF;
+    color: #1A0B2E;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.024em;
+  }
+
+  h2 {
+    font-weight: 600;
+    letter-spacing: -0.022em;
+  }
+
+  h3, h4 {
+    font-weight: 500;
+    letter-spacing: -0.016em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid rgba(139, 108, 232, 0.55);
+    outline-offset: 2px;
+  }
+}
+
+.orbi-hero-gradient {
+  background:
+    radial-gradient(circle at 84% 20%, rgba(192, 38, 211, 0.28) 0%, transparent 44%),
+    radial-gradient(circle at 14% 84%, rgba(139, 108, 232, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 52% 48%, rgba(110, 18, 156, 0.38) 0%, transparent 60%),
+    linear-gradient(150deg, #21033D 0%, #3D0668 42%, #55087C 76%, #6B1198 100%);
+}
+
+.orbi-banner-gradient {
+  background:
+    radial-gradient(circle at 88% 18%, rgba(217, 70, 239, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 12% 92%, rgba(139, 108, 232, 0.34) 0%, transparent 42%),
+    linear-gradient(115deg, #2B044F 0%, #55087C 54%, #7A149E 100%);
+}
+
+.orbi-workspace-banner-student {
+  background:
+    radial-gradient(circle at 86% 24%, rgba(192, 38, 211, 0.44) 0%, transparent 44%),
+    radial-gradient(circle at 68% 92%, rgba(238, 175, 255, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 12% 18%, rgba(139, 108, 232, 0.46) 0%, transparent 48%),
+    linear-gradient(120deg, #472694 0%, #683EC4 48%, #9848DB 100%);
+  box-shadow:
+    0 20px 44px -22px rgba(71, 38, 148, 0.48),
+    0 8px 20px -10px rgba(85, 8, 124, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.orbi-workspace-banner-lawyer {
+  background:
+    radial-gradient(circle at 88% 22%, rgba(192, 38, 211, 0.36) 0%, transparent 44%),
+    radial-gradient(circle at 60% 95%, rgba(139, 108, 232, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 10% 15%, rgba(85, 8, 124, 0.56) 0%, transparent 48%),
+    linear-gradient(124deg, #1B0532 0%, #370961 52%, #5D1290 100%);
+  box-shadow:
+    0 22px 48px -22px rgba(27, 5, 50, 0.58),
+    0 8px 20px -10px rgba(43, 4, 79, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.orbi-workspace-canvas {
+  background:
+    radial-gradient(ellipse 62% 38% at 88% 0%, rgba(196, 181, 253, 0.20) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 34% at 8% 12%, rgba(233, 213, 255, 0.22) 0%, transparent 68%),
+    radial-gradient(ellipse 46% 32% at 50% 100%, rgba(243, 232, 255, 0.22) 0%, transparent 72%),
+    #F6F3FB;
+}
+
+.orbi-sidebar-surface {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCF9FF 68%, #F8F3FD 100%);
+  box-shadow: 6px 0 28px -20px rgba(43, 4, 79, 0.16);
+}
+
+.orbi-lavender-wash {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(226, 212, 249, 0.56) 0%, rgba(252, 249, 254, 0) 72%),
+    #FCF9FE;
+}
+
+.orbi-surface-glow {
+  background:
+    radial-gradient(circle at 95% 5%, rgba(192, 38, 211, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 5% 95%, rgba(139, 108, 232, 0.08) 0%, transparent 45%),
+    #FFFFFF;
+}
+
+.orbi-surface-card {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FEFDFF 100%);
+  border: 1px solid rgba(222, 211, 240, 0.88);
+  box-shadow:
+    0 12px 28px -20px rgba(52, 10, 88, 0.20),
+    0 3px 10px -4px rgba(43, 4, 79, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.orbi-surface-elevated {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCF9FF 100%);
+  border: 1px solid rgba(214, 200, 238, 0.92);
+  box-shadow:
+    0 20px 44px -24px rgba(52, 10, 88, 0.24),
+    0 6px 16px -6px rgba(43, 4, 79, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.orbi-surface-tinted {
+  background: linear-gradient(155deg, #FBF8FE 0%, #F2ECFA 100%);
+  border: 1px solid rgba(224, 213, 242, 0.82);
+  box-shadow:
+    inset 0 1px 2px rgba(67, 7, 110, 0.03),
+    0 8px 22px -18px rgba(52, 10, 88, 0.14);
+}
+
+.orbi-surface-recessed {
+  background: linear-gradient(180deg, #F8F4FD 0%, #F3ECFA 100%);
+  border: 1px solid rgba(226, 215, 242, 0.72);
+  box-shadow: inset 0 1px 3px rgba(67, 7, 110, 0.04);
+}
+
+.orbi-editorial-shadow {
+  box-shadow:
+    0 18px 44px -18px rgba(43, 4, 79, 0.22),
+    0 4px 12px -4px rgba(43, 4, 79, 0.08);
+}
+
+.orbi-deep-shadow {
+  box-shadow:
+    0 26px 60px -20px rgba(20, 2, 38, 0.55),
+    0 6px 18px -6px rgba(20, 2, 38, 0.28);
+}
+
+.orbi-soft-card-shadow {
+  box-shadow:
+    0 10px 24px -18px rgba(43, 4, 79, 0.18),
+    0 2px 8px -3px rgba(26, 11, 46, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.orbi-tile-depth {
+  box-shadow:
+    0 10px 22px -16px rgba(52, 10, 88, 0.22),
+    0 2px 6px -2px rgba(43, 4, 79, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orbi-tile-depth:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 16px 30px -16px rgba(67, 7, 110, 0.28),
+    0 5px 12px -4px rgba(43, 4, 79, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.orbi-interactive-card {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orbi-interactive-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 18px 34px -20px rgba(67, 7, 110, 0.26),
+    0 6px 14px -6px rgba(43, 4, 79, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+.orbi-icon-well-active {
+  box-shadow:
+    0 8px 18px -6px rgba(67, 7, 110, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.orbi-icon-well-soft {
+  box-shadow:
+    0 4px 12px -6px rgba(85, 8, 124, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.orbi-hover-lift {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orbi-hover-lift:hover {
+  transform: translateY(-2px);
+}
+
+.orbi-media-zoom img {
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orbi-media-zoom:hover img {
+  transform: scale(1.03);
+}
+
+.orbi-input {
+  width: 100%;
+  padding: 0.5625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #1A0B2E;
+  background-color: #FFFFFF;
+  border: 1px solid #DFD5F0;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 2px rgba(43, 4, 79, 0.035);
+  transition:
+    border-color 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.orbi-input::placeholder {
+  color: #8E84A1;
+}
+
+.orbi-input:focus {
+  outline: none;
+  border-color: #6E129C;
+  background-color: #FFFFFF;
+  box-shadow:
+    0 0 0 3px rgba(139, 108, 232, 0.16),
+    0 4px 12px -6px rgba(85, 8, 124, 0.18);
+}
+
+@keyframes orbiFloatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes orbiFloatGentle {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes orbiOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbiFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes orbiDashCw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes orbiDashCcw {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes orbiPlaneBreathe1 {
+  0%, 100% {
+    transform: perspective(950px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(950px) rotateX(4deg) rotateY(-3deg) rotateZ(2.2deg);
+  }
+}
+
+@keyframes orbiPlaneBreathe2 {
+  0%, 100% {
+    transform: perspective(950px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(950px) rotateX(-3.5deg) rotateY(3.5deg) rotateZ(-1.8deg);
+  }
+}
+
+@keyframes orbiPlaneBreathe3 {
+  0%, 100% {
+    transform: perspective(950px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  50% {
+    transform: perspective(950px) rotateX(2.5deg) rotateY(2.5deg) rotateZ(-1.4deg);
+  }
+}
+
+.orbi-float-slow {
+  animation: orbiFloatSlow 7s ease-in-out infinite;
+}
+
+.orbi-float-gentle {
+  animation: orbiFloatGentle 5.5s ease-in-out infinite;
+}
+
+.orbi-orbit-spin {
+  animation: orbiOrbitSpin 28s linear infinite;
+  transform-origin: center;
+}
+
+.orbi-orbit-spin-reverse {
+  animation: orbiOrbitSpin 38s linear infinite reverse;
+  transform-origin: center;
+}
+
+.orbi-dash-inner {
+  animation: orbiDashCw 19s linear infinite;
+}
+
+.orbi-dash-middle {
+  animation: orbiDashCw 25s linear infinite;
+}
+
+.orbi-dash-outer {
+  animation: orbiDashCw 34s linear infinite;
+}
+
+.orbi-plane-1 {
+  animation: orbiPlaneBreathe1 14s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.orbi-plane-2 {
+  animation: orbiPlaneBreathe2 18s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.orbi-plane-3 {
+  animation: orbiPlaneBreathe3 22s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.orbi-fade-in {
+  animation: orbiFadeIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.orbi-stagger-1 {
+  animation: orbiFadeIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.orbi-stagger-2 {
+  animation: orbiFadeIn 320ms cubic-bezier(0.16, 1, 0.3, 1) 55ms both;
+}
+
+.orbi-stagger-3 {
+  animation: orbiFadeIn 360ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

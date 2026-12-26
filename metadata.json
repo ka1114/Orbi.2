@@ -1,0 +1,6 @@
+{
+  "name": "ORBI — Educación y Mentoría Jurídica",
+  "description": "Plataforma jurídica que conecta estudiantes de Derecho en Colombia con abogados en ejercicio: cursos, mentorías 1 a 1, herramientas jurídicas, comunidad académica y classroom virtual.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
