@@ -30,11 +30,14 @@ import {
   ProfessorsPublicPage,
   RequestDocumentPage,
 } from './pages/public/PublicPages.tsx';
-import { StudentCalendarPage } from './pages/student/StudentCalendarPage.tsx';
+import { StudentActivityPage } from './pages/student/StudentActivityPage.tsx';
+import {
+  StudentCommunityPrivatePage,
+  StudentCommunitySpacePrivatePage,
+} from './pages/student/StudentCommunityPrivatePage.tsx';
 import { StudentClassroomPage } from './pages/student/StudentClassroomPage.tsx';
 import {
   StudentClassesPage,
-  StudentCommunityPage,
   StudentDocumentsPage,
   StudentExplorePage,
   StudentMessagesPage,
@@ -82,6 +85,7 @@ const LEGACY_REDIRECTS: Record<string, string> = {
   '/dashboard/mentorias': '/estudiante/servicios',
   '/dashboard/herramientas': '/estudiante/documentos',
   '/dashboard/perfil': '/estudiante/perfil',
+  '/estudiante/calendario': '/estudiante/mis-clases',
   '/lawyer/dashboard': '/abogado',
   '/lawyer/agenda': '/abogado/agenda',
   '/lawyer/students': '/abogado/estudiantes',
@@ -183,13 +187,6 @@ function OrbiRouter() {
         </RoleGuard>
       );
     }
-    if (path === '/estudiante/calendario') {
-      return (
-        <RoleGuard allowedRole="student">
-          <StudentCalendarPage />
-        </RoleGuard>
-      );
-    }
     if (path === '/estudiante/aula') {
       return (
         <RoleGuard allowedRole="student">
@@ -211,10 +208,17 @@ function OrbiRouter() {
         </RoleGuard>
       );
     }
+    if (path === '/estudiante/mi-actividad') {
+      return (
+        <RoleGuard allowedRole="student">
+          <StudentActivityPage />
+        </RoleGuard>
+      );
+    }
     if (path === '/estudiante/comunidad') {
       return (
         <RoleGuard allowedRole="student">
-          <StudentCommunityPage />
+          <StudentCommunityPrivatePage />
         </RoleGuard>
       );
     }
@@ -222,7 +226,7 @@ function OrbiRouter() {
       const slug = path.slice('/estudiante/comunidad/'.length).split('/')[0];
       return (
         <RoleGuard allowedRole="student">
-          <CommunitySpaceDetailPage slug={slug} basePath="/estudiante/comunidad" />
+          <StudentCommunitySpacePrivatePage slug={slug} />
         </RoleGuard>
       );
     }

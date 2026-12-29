@@ -106,8 +106,88 @@
 }
 
 .orbi-sidebar-surface {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FCF9FF 68%, #F8F3FD 100%);
-  box-shadow: 6px 0 28px -20px rgba(43, 4, 79, 0.16);
+  background-color: #FAF9FC;
+  box-shadow: none;
+}
+
+.orbi-workspace-canvas:has(.orbi-home-editorial),
+.orbi-private-shell {
+  background: #FAFAF8;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  color: #1F1B24;
+  overflow-x: clip;
+}
+
+.orbi-workspace-canvas:has(.orbi-profile-figtree) {
+  background: #FFFFFF !important;
+}
+
+.orbi-private-shell,
+.orbi-private-shell *,
+.orbi-private-shell *::before,
+.orbi-private-shell *::after,
+.orbi-profile-figtree,
+.orbi-profile-figtree h1,
+.orbi-profile-figtree h2,
+.orbi-profile-figtree h3,
+.orbi-profile-figtree button,
+.orbi-profile-figtree input,
+.orbi-profile-figtree select,
+.orbi-profile-figtree textarea {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif !important;
+}
+
+.orbi-profile-figtree input:focus-visible,
+.orbi-profile-figtree select:focus-visible,
+.orbi-profile-figtree textarea:focus-visible,
+.orbi-profile-figtree button:focus-visible {
+  outline: 2px solid #121117;
+  outline-offset: 2px;
+}
+
+.orbi-private-shell :is(h1, h2, h3, h4, .font-display, .orbi-private-serif, .orbi-home-serif) {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em;
+}
+
+.orbi-private-shell button:focus-visible,
+.orbi-private-shell input:focus-visible,
+.orbi-private-shell select:focus-visible,
+.orbi-private-shell textarea:focus-visible,
+.orbi-private-shell a:focus-visible {
+  outline: 2px solid #3D0A5C;
+  outline-offset: 2px;
+}
+
+.orbi-home-editorial {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  color: #1F1B24;
+  background-color: #FAFAF8;
+}
+
+.orbi-home-editorial .orbi-home-serif,
+.orbi-home-editorial h1,
+.orbi-home-editorial h2 {
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.orbi-home-editorial button:focus-visible,
+.orbi-home-editorial input:focus-visible,
+.orbi-home-editorial a:focus-visible {
+  outline: 2px solid #3D0A5C;
+  outline-offset: 2px;
+}
+
+.orbi-home-scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.orbi-home-scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 .orbi-lavender-wash {
@@ -416,10 +496,232 @@
   animation: orbiFadeIn 360ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
 }
 
+@keyframes orbiHomeArcFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -126;
+  }
+}
+
+@keyframes orbiHomeAxisX {
+  from {
+    transform: translateX(calc(var(--orbi-rx) * -1));
+  }
+  to {
+    transform: translateX(var(--orbi-rx));
+  }
+}
+
+@keyframes orbiHomeAxisY {
+  from {
+    transform: translateY(calc(var(--orbi-ry) * -1));
+  }
+  to {
+    transform: translateY(var(--orbi-ry));
+  }
+}
+
+@keyframes orbiHomeDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(1.6deg);
+  }
+}
+
+@keyframes orbiHomeDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(4px, 7px, 0) rotate(-1.4deg);
+  }
+}
+
+@keyframes orbiHomeDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-4px, -6px, 0) rotate(-1.8deg);
+  }
+}
+
+@keyframes orbiHomeDriftD {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(3px, -7px, 0) rotate(2deg);
+  }
+}
+
+.orbi-home-arc-flow-slow {
+  animation: orbiHomeArcFlow 34s linear infinite;
+}
+
+.orbi-home-arc-flow-reverse {
+  animation: orbiHomeArcFlow 42s linear infinite reverse;
+}
+
+.orbi-orbital-axis-x {
+  animation: orbiHomeAxisX var(--orbi-dur, 20s) cubic-bezier(0.3642, 0, 0.6358, 1) var(--orbi-delay-x, 0s) infinite alternate;
+  will-change: transform;
+}
+
+.orbi-orbital-axis-y {
+  animation: orbiHomeAxisY var(--orbi-dur, 20s) cubic-bezier(0.3642, 0, 0.6358, 1) var(--orbi-delay-y, -10s) infinite alternate;
+  will-change: transform;
+}
+
+.orbi-home-drift-a {
+  animation: orbiHomeDriftA 13s ease-in-out infinite;
+  will-change: transform;
+}
+
+.orbi-home-drift-b {
+  animation: orbiHomeDriftB 17s ease-in-out infinite;
+  will-change: transform;
+}
+
+.orbi-home-drift-c {
+  animation: orbiHomeDriftC 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.orbi-home-drift-d {
+  animation: orbiHomeDriftD 19s ease-in-out infinite;
+  will-change: transform;
+}
+
+.orbi-home-slow-spin {
+  animation: orbiOrbitSpin 40s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+
+  .orbi-home-arc-flow-slow,
+  .orbi-home-arc-flow-reverse,
+  .orbi-orbital-axis-x,
+  .orbi-orbital-axis-y,
+  .orbi-home-drift-a,
+  .orbi-home-drift-b,
+  .orbi-home-drift-c,
+  .orbi-home-drift-d,
+  .orbi-home-slow-spin {
+    animation: none !important;
+  }
 }
+
+/* Dual-range price histogram slider (Profesores) */
+.orbi-price-range-input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  background: transparent;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.orbi-price-range-input:focus-visible {
+  outline: none;
+}
+
+.orbi-price-range-input::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 3px;
+}
+
+.orbi-price-range-input::-moz-range-track {
+  background: transparent;
+  height: 3px;
+}
+
+.orbi-price-range-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  margin-top: -18.5px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid #DCDCDC;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  cursor: grab;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.orbi-price-range-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid #DCDCDC;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  cursor: grab;
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+}
+
+.orbi-price-range-input:hover:not(:disabled)::-webkit-slider-thumb {
+  border-color: #BDBDBD;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16), 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.orbi-price-range-input:hover:not(:disabled)::-moz-range-thumb {
+  border-color: #BDBDBD;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16), 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.orbi-price-range-input:active:not(:disabled)::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.04);
+  border-color: #B0B0B0;
+}
+
+.orbi-price-range-input:active:not(:disabled)::-moz-range-thumb {
+  cursor: grabbing;
+  transform: scale(1.04);
+  border-color: #B0B0B0;
+}
+
+.orbi-price-range-input:focus-visible::-webkit-slider-thumb {
+  border-color: #E31C5F;
+  box-shadow: 0 0 0 3px rgba(227, 28, 95, 0.22), 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.orbi-price-range-input:focus-visible::-moz-range-thumb {
+  border-color: #E31C5F;
+  box-shadow: 0 0 0 3px rgba(227, 28, 95, 0.22), 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.orbi-price-range-input:disabled::-webkit-slider-thumb {
+  cursor: not-allowed;
+  background: #F4F4F4;
+  border-color: #E0E0E0;
+  box-shadow: none;
+}
+
+.orbi-price-range-input:disabled::-moz-range-thumb {
+  cursor: not-allowed;
+  background: #F4F4F4;
+  border-color: #E0E0E0;
+  box-shadow: none;
+}
+

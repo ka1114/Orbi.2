@@ -109,6 +109,127 @@ export interface CommunityActivityRecord {
   status?: 'Abierto' | 'Programado' | 'En curso' | 'Finalizado';
 }
 
+export type PlatformInterestId =
+  | 'learn-professors'
+  | 'join-clubs'
+  | 'attend-events'
+  | 'legal-advice'
+  | 'connect-community';
+
+export interface PlatformInterestOption {
+  id: PlatformInterestId;
+  label: string;
+  description: string;
+  homeGroup: 'learning' | 'community' | 'services';
+}
+
+export const PLATFORM_INTEREST_OPTIONS: PlatformInterestOption[] = [
+  {
+    id: 'learn-professors',
+    label: 'Aprender con profesores de Derecho',
+    description: 'Clases particulares, tutorías y preparación académica.',
+    homeGroup: 'learning',
+  },
+  {
+    id: 'join-clubs',
+    label: 'Participar en clubes y actividades académicas',
+    description: 'Clubes de estudio, lectura jurídica y mesas de discusión.',
+    homeGroup: 'community',
+  },
+  {
+    id: 'attend-events',
+    label: 'Asistir a charlas y seminarios',
+    description: 'Talleres prácticos, conversatorios y ciclos temáticos.',
+    homeGroup: 'community',
+  },
+  {
+    id: 'legal-advice',
+    label: 'Encontrar asesoría jurídica',
+    description: 'Orientación legal, revisión y elaboración de documentos.',
+    homeGroup: 'services',
+  },
+  {
+    id: 'connect-community',
+    label: 'Conectar con otros miembros de la comunidad',
+    description: 'Mentorías grupales y espacios colaborativos.',
+    homeGroup: 'community',
+  },
+];
+
+export type CommunityActivityKind = 'permanent-club' | 'scheduled-event';
+
+export type CommunityAvailabilityStatus =
+  | 'Inscripciones abiertas'
+  | 'Próximamente'
+  | 'Inscripciones cerradas'
+  | 'Cupos agotados';
+
+export interface CommunityGroupRecord {
+  id: string;
+  spaceSlug: CommunitySpaceSlug;
+  kind: CommunityActivityKind;
+  title: string;
+  area: string;
+  description: string;
+  objective?: string;
+  audience?: string;
+  requirements?: string;
+  modality?: 'Virtual' | 'Presencial' | 'Híbrida';
+  meetingSchedule: string;
+  nextMeetingDate?: string; // ISO YYYY-MM-DD
+  nextMeetingTime?: string; // HH:mm
+  nextMeetingUrl?: string;
+  isFree: boolean;
+  priceLabel?: string;
+  maxSpots?: number;
+  requiresApproval: boolean;
+  organizerName?: string;
+  status: 'Abierto' | 'Próximamente' | 'Cerrado';
+}
+
+export type CommunityMembershipStatus = 'joined' | 'pending' | 'rejected';
+
+export interface CommunityMembership {
+  groupId: string;
+  userEmail: string;
+  status: CommunityMembershipStatus;
+  requestedAt: string;
+  confirmedAt?: string;
+}
+
+export type ServiceRequestStatus = 'Registrada' | 'En revisión' | 'Respondida' | 'Cerrada';
+
+export interface ServiceRequestDraft {
+  id: string;
+  categoryId: string;
+  categoryTitle: string;
+  area: string;
+  title: string;
+  summary: string;
+  preferredLawyerName?: string;
+  contactEmail: string;
+  createdAt: string;
+  status: ServiceRequestStatus;
+}
+
+export type NotificationCategory =
+  | 'class'
+  | 'community'
+  | 'service'
+  | 'document'
+  | 'message';
+
+export interface WorkspaceNotification {
+  id: string;
+  eventKey?: string;
+  category: NotificationCategory;
+  title: string;
+  detail: string;
+  linkUrl: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export const orbiDataService = {
   getPillars(): OrbiPillar[] {
     return ORBI_PILLARS;

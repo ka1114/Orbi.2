@@ -125,7 +125,7 @@ export function StudentClassroomPage() {
     <div className="space-y-5">
       <OrbiPageHeader
         breadcrumb={[
-          { label: 'Resumen', to: '/estudiante' },
+          { label: 'Home', to: '/estudiante' },
           { label: 'Aula virtual' },
         ]}
         onNavigate={navigate}

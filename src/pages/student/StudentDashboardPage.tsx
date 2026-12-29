@@ -1,850 +1,899 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
-  ArrowUpRight,
-  BookOpen,
-  Calendar as CalendarIcon,
-  CheckCircle2,
+  Briefcase,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Compass,
+  FileText,
   GraduationCap,
-  MonitorPlay,
-  Star,
-  User,
-  Users,
+  Scale,
+  Search,
   X,
-  XCircle,
 } from 'lucide-react';
-import { OrbiButton } from '../../components/ui/OrbiPrimitives.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { useRouter } from '../../context/RouterContext.tsx';
+import { COMMUNITY_SPACES, getCommunitySpaceBySlug } from '../../data/orbiCommunity.ts';
+import {
+  ORBI_DOCUMENT_TYPES,
+  ORBI_LEGAL_SERVICE_CATEGORIES,
+} from '../../data/orbiInstitutional.ts';
+import {
+  formatMeetingDate,
+  getAvailabilityStatus,
+  getRemainingSpots,
+  getUserMemberships,
+  matchesInterestsText,
+  readAllMemberships,
+  readCommunityGroups,
+  resolveHomeSectionOrder,
+  sortCommunitySpacesByInterests,
+} from '../../lib/communityGroups.ts';
 import { LEGAL_AREAS } from '../../lib/format.ts';
-import type { ScheduledClassItem, ScheduledClassStatus } from '../../services/orbiDataService.ts';
+import {
+  getProfessorInitials,
+  matchesProfessorQuery,
+  normalizeText,
+  readRealRegisteredProfessors,
+  type RealProfessorProfile,
+} from '../../lib/realProfessors.ts';
+import { type CommunityGroupRecord } from '../../services/orbiDataService.ts';
+import { CommunityGroupModal } from '../../components/private/CommunityGroupModal.tsx';
+import { HomeOrbitalBackdrop } from '../../components/private/HomeOrbitalBackdrop.tsx';
+import { PrivateButton } from '../../components/private/PrivatePrimitives.tsx';
 
-const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const ACCOUNTS_STORAGE_KEY = 'orbi_account_profiles_v1';
+type DiscoveryMode = 'profesores' | 'comunidad' | 'servicios';
 
-interface RealProfessorProfile {
+interface QuickCategoryItem {
   id: string;
-  fullName: string;
-  headline: string;
-  bio: string;
-  specialties: string[];
-  education: string;
-  experienceYears: string;
-  hourlyRateLabel: string;
-  languages: string;
-  avatarUrl: string;
-  /** Solo presente si existe una valoración real en el registro */
-  rating?: number;
-  reviewCount?: number;
+  label: string;
+  to: string;
 }
 
-interface StoredAccountEntry {
-  fullName?: string;
-  role?: 'student' | 'lawyer';
-  lawyerProfile?: {
-    headline?: string;
-    bio?: string;
-    specialties?: string[];
-    education?: string;
-    experienceYears?: string;
-    hourlyRateLabel?: string;
-    languages?: string;
-    avatarUrl?: string;
-  };
-}
+const MODE_META: Record<DiscoveryMode, { label: string; placeholder: string }> = {
+  profesores: {
+    label: 'Profesores',
+    placeholder: 'Busca por nombre, especialidad o precio (ej. Derecho civil)',
+  },
+  comunidad: {
+    label: 'Comunidad',
+    placeholder: 'Busca grupos, clubes de estudio, lectura, talleres o seminarios',
+  },
+  servicios: {
+    label: 'Servicios',
+    placeholder: 'Busca asesorías, mentorías, revisión o redacción',
+  },
+};
 
-/**
- * Lee exclusivamente cuentas reales con rol 'lawyer' almacenadas localmente
- * que tengan nombre y al menos un dato profesional completado.
- * Nunca genera ni consulta perfiles ficticios o de demostración.
- */
-function readRealRegisteredProfessors(): RealProfessorProfile[] {
-  try {
-    const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-    if (!raw) return [];
-    const store = JSON.parse(raw) as Record<string, StoredAccountEntry>;
-    if (!store || typeof store !== 'object') return [];
+const SERVICE_ICONS: Record<string, React.ReactNode> = {
+  'asesorias-puntuales': <Scale className="w-5 h-5" strokeWidth={1.6} />,
+  'mentorias-practicas': <Compass className="w-5 h-5" strokeWidth={1.6} />,
+  'documentos-minutas': <FileText className="w-5 h-5" strokeWidth={1.6} />,
+  'clases-personalizadas': <GraduationCap className="w-5 h-5" strokeWidth={1.6} />,
+};
 
-    const results: RealProfessorProfile[] = [];
-    for (const [key, entry] of Object.entries(store)) {
-      if (key === '__guest__' || entry?.role !== 'lawyer') continue;
-      const fullName = (entry.fullName ?? '').trim();
-      const lp = entry.lawyerProfile;
-      if (!fullName || !lp) continue;
-
-      const headline = (lp.headline ?? '').trim();
-      const bio = (lp.bio ?? '').trim();
-      const specialties = Array.isArray(lp.specialties)
-        ? lp.specialties.filter((s) => typeof s === 'string' && s.trim())
-        : [];
-      const avatarUrl = (lp.avatarUrl ?? '').trim();
-
-      const hasPublicInfo = Boolean(headline || bio || specialties.length > 0 || avatarUrl);
-      if (!hasPublicInfo) continue;
-
-      results.push({
-        id: key,
-        fullName,
-        headline,
-        bio,
-        specialties,
-        education: (lp.education ?? '').trim(),
-        experienceYears: (lp.experienceYears ?? '').trim(),
-        hourlyRateLabel: (lp.hourlyRateLabel ?? '').trim(),
-        languages: (lp.languages ?? '').trim(),
-        avatarUrl,
-      });
-    }
-    return results;
-  } catch {
-    return [];
-  }
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'PR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function formatMonthTitle(year: number, monthIndex: number): string {
-  const label = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' }).format(
-    new Date(year, monthIndex, 1),
-  );
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function formatDayHeading(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return iso;
-  const label = new Intl.DateTimeFormat('es-CO', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).format(new Date(y, m - 1, d));
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-function formatCompactDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat('es-CO', {
-    day: 'numeric',
-    month: 'short',
-  }).format(new Date(y, m - 1, d));
-}
-
-function getStatusMeta(status: ScheduledClassStatus) {
-  switch (status) {
-    case 'Confirmada':
-      return {
-        label: 'Confirmada',
-        badgeClass: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]',
-        accentClass: 'border-l-[#059669]',
-        icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-        canEnterClassroom: true,
-      };
-    case 'Completada':
-      return {
-        label: 'Completada',
-        badgeClass: 'bg-[#F3ECFC] text-[#43076E] border-[#DFD1F5]',
-        accentClass: 'border-l-[#7C3AED]',
-        icon: <CheckCircle2 className="w-3.5 h-3.5" />,
-        canEnterClassroom: false,
-      };
-    case 'Cancelada':
-      return {
-        label: 'Cancelada',
-        badgeClass: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
-        accentClass: 'border-l-[#DC2626]',
-        icon: <XCircle className="w-3.5 h-3.5" />,
-        canEnterClassroom: false,
-      };
-    default:
-      return {
-        label: 'Programada',
-        badgeClass: 'bg-[#F4F0FE] text-[#4F46E5] border-[#D8CEF8]',
-        accentClass: 'border-l-[#6366F1]',
-        icon: <Clock className="w-3.5 h-3.5" />,
-        canEnterClassroom: true,
-      };
-  }
+function getFirstName(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] ?? '';
 }
 
 export function StudentDashboardPage() {
-  const { user, scheduledClasses } = useAuth();
   const { navigate } = useRouter();
+  const {
+    user,
+    studentProfile,
+    unreadMessagesCount,
+    updateStudentProfile,
+  } = useAuth();
 
-  const today = useMemo(() => new Date(), []);
-  const todayIso = useMemo(() => toIsoDate(today), [today]);
-
-  const [viewYear, setViewYear] = useState(today.getFullYear());
-  const [viewMonth, setViewMonth] = useState(today.getMonth());
-  const [selectedIso, setSelectedIso] = useState(todayIso);
-  const [agendaMode, setAgendaMode] = useState<'day' | 'upcoming'>('upcoming');
-  const [selectedArea, setSelectedArea] = useState('Todas');
+  const [mode, setMode] = useState<DiscoveryMode>('profesores');
+  const [query, setQuery] = useState('');
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeProfessor, setActiveProfessor] = useState<RealProfessorProfile | null>(null);
+  const [activeGroup, setActiveGroup] = useState<CommunityGroupRecord | null>(null);
+  const [membershipVersion, setMembershipVersion] = useState(0);
 
-  const greetingFirstName = useMemo(() => {
-    const first = user.fullName.trim().split(/\s+/)[0];
-    return first ? `, ${first}` : '';
-  }, [user.fullName]);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+  const categoryRailRef = useRef<HTMLDivElement>(null);
 
-  // Real classes only (empty by default, zero invented dates)
-  const classesByDate = useMemo(() => {
-    const map = new Map<string, ScheduledClassItem[]>();
-    for (const cls of scheduledClasses) {
-      const bucket = map.get(cls.date) ?? [];
-      bucket.push(cls);
-      map.set(cls.date, bucket);
-    }
-    map.forEach((items) => items.sort((a, b) => a.startTime.localeCompare(b.startTime)));
-    return map;
-  }, [scheduledClasses]);
+  const firstName = useMemo(() => getFirstName(user.fullName), [user.fullName]);
+  const interests = studentProfile.interests;
+  const platformInterests = studentProfile.platformInterests ?? [];
 
-  const upcomingClasses = useMemo(
-    () =>
-      scheduledClasses
-        .filter((item) => item.status === 'Programada' || item.status === 'Confirmada')
-        .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`)),
-    [scheduledClasses],
-  );
-
-  const selectedDayClasses = useMemo(
-    () => classesByDate.get(selectedIso) ?? [],
-    [classesByDate, selectedIso],
-  );
-
-  const calendarCells = useMemo(() => {
-    const firstOfMonth = new Date(viewYear, viewMonth, 1);
-    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const startOffset = (firstOfMonth.getDay() + 6) % 7;
-
-    const cells: Array<{ iso: string; day: number; inMonth: boolean }> = [];
-    const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
-
-    for (let i = startOffset - 1; i >= 0; i -= 1) {
-      const d = prevMonthDays - i;
-      cells.push({ iso: toIsoDate(new Date(viewYear, viewMonth - 1, d)), day: d, inMonth: false });
-    }
-    for (let d = 1; d <= daysInMonth; d += 1) {
-      cells.push({ iso: toIsoDate(new Date(viewYear, viewMonth, d)), day: d, inMonth: true });
-    }
-    const trailing = (7 - (cells.length % 7)) % 7;
-    for (let d = 1; d <= trailing; d += 1) {
-      cells.push({ iso: toIsoDate(new Date(viewYear, viewMonth + 1, d)), day: d, inMonth: false });
-    }
-    return cells;
-  }, [viewYear, viewMonth]);
-
-  // Real registered professors only (never pulls seeded fake DB rows)
+  // Perfiles reales exclusivamente (nunca consulta datos ficticios)
   const realProfessors = useMemo(() => readRealRegisteredProfessors(), []);
 
-  const filteredProfessors = useMemo(() => {
-    if (selectedArea === 'Todas') return realProfessors;
-    return realProfessors.filter((prof) =>
-      prof.specialties.some((sp) => sp.toLowerCase() === selectedArea.toLowerCase()),
+  // Grupos y actividades reales exclusivamente
+  const communityGroups = useMemo(() => readCommunityGroups(), [membershipVersion]);
+  const allMemberships = useMemo(() => readAllMemberships(), [membershipVersion]);
+  const userMemberships = useMemo(
+    () => getUserMemberships(user.email),
+    [user.email, membershipVersion],
+  );
+  const membershipByGroupId = useMemo(
+    () => new Map(userMemberships.map((m) => [m.groupId, m])),
+    [userMemberships],
+  );
+
+  const myGroups = useMemo(
+    () =>
+      communityGroups
+        .filter((group) => {
+          const membership = membershipByGroupId.get(group.id);
+          return membership?.status === 'joined' || membership?.status === 'pending';
+        })
+        .map((group) => ({ group, membership: membershipByGroupId.get(group.id)! })),
+    [communityGroups, membershipByGroupId],
+  );
+
+  // Orden dinámico de las tres secciones según intereses personales (una única página Home)
+  const sectionOrder = useMemo(
+    () => resolveHomeSectionOrder(platformInterests),
+    [platformInterests],
+  );
+
+  // Profesores priorizados por áreas de interés
+  const prioritizedProfessors = useMemo(() => {
+    if (!interests.length) return realProfessors;
+    return [...realProfessors].sort((a, b) => {
+      const aMatch = matchesInterestsText(a.specialties.join(' '), interests) ? 1 : 0;
+      const bMatch = matchesInterestsText(b.specialties.join(' '), interests) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+  }, [realProfessors, interests]);
+
+  // Comunidad priorizada por áreas e intereses de participación
+  const prioritizedSpaces = useMemo(
+    () => sortCommunitySpacesByInterests(COMMUNITY_SPACES, interests, platformInterests),
+    [interests, platformInterests],
+  );
+
+  const prioritizedGroups = useMemo(() => {
+    if (!interests.length) return communityGroups;
+    return [...communityGroups].sort((a, b) => {
+      const aMatch = matchesInterestsText(`${a.title} ${a.area} ${a.description}`, interests) ? 1 : 0;
+      const bMatch = matchesInterestsText(`${b.title} ${b.area} ${b.description}`, interests) ? 1 : 0;
+      return bMatch - aMatch;
+    });
+  }, [communityGroups, interests]);
+
+  useEffect(() => {
+    const onOutsideClick = (event: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) {
+        setSuggestionsOpen(false);
+      }
+    };
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSuggestionsOpen(false);
+        setActiveProfessor(null);
+        setActiveGroup(null);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onOutsideClick);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, []);
+
+  const handleGoExplore = () => {
+    if (!studentProfile.hasExploredProfessors) {
+      updateStudentProfile({ hasExploredProfessors: true });
+    }
+    navigate('/estudiante/explorar');
+  };
+
+  const quickCategories = useMemo<QuickCategoryItem[]>(() => {
+    if (mode === 'profesores') {
+      const areas = LEGAL_AREAS.filter((area) => area !== 'Todas');
+      return [
+        ...areas.map((area) => ({
+          id: `area-${area}`,
+          label: area,
+          to: `/estudiante/explorar?area=${encodeURIComponent(area)}`,
+        })),
+        { id: 'area-otros', label: 'Otros', to: '/estudiante/explorar?area=Otros' },
+      ];
+    }
+
+    if (mode === 'comunidad') {
+      return [
+        ...prioritizedSpaces.map((space) => ({
+          id: `comm-${space.slug}`,
+          label: space.shortTitle,
+          to: `/estudiante/comunidad/${space.slug}`,
+        })),
+        { id: 'comm-more', label: 'Ver más', to: '/estudiante/comunidad' },
+      ];
+    }
+
+    return [
+      { id: 'srv-asesorias', label: 'Asesorías', to: '/estudiante/servicios?q=Asesor%C3%ADas' },
+      { id: 'srv-mentorias', label: 'Mentorías', to: '/estudiante/servicios?q=Mentor%C3%ADas' },
+      { id: 'srv-documentos', label: 'Documentos', to: '/estudiante/documentos' },
+      { id: 'srv-revision', label: 'Revisión', to: '/estudiante/servicios?q=Revisi%C3%B3n' },
+      { id: 'srv-redaccion', label: 'Redacción', to: '/estudiante/servicios?q=Redacci%C3%B3n' },
+    ];
+  }, [mode, prioritizedSpaces]);
+
+  const liveSuggestions = useMemo(() => {
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    const norm = normalizeText(trimmed);
+
+    if (mode === 'profesores') {
+      return prioritizedProfessors
+        .filter((prof) => matchesProfessorQuery(prof, trimmed))
+        .slice(0, 5)
+        .map((prof) => ({
+          id: `prof-${prof.id}`,
+          title: prof.fullName,
+          subtitle:
+            prof.specialties.slice(0, 2).join(' · ') ||
+            prof.hourlyRateLabel ||
+            'Profesor registrado',
+          action: () => {
+            setSuggestionsOpen(false);
+            setActiveProfessor(prof);
+          },
+        }));
+    }
+
+    if (mode === 'comunidad') {
+      const groupMatches = prioritizedGroups
+        .filter((group) => {
+          const hay = normalizeText(
+            [group.title, group.area, group.description, group.meetingSchedule].join(' '),
+          );
+          return hay.includes(norm);
+        })
+        .slice(0, 3)
+        .map((group) => ({
+          id: `group-${group.id}`,
+          title: group.title,
+          subtitle: `${group.area} · ${group.isFree ? 'Gratis' : group.priceLabel || 'Actividad'}`,
+          action: () => {
+            setSuggestionsOpen(false);
+            setActiveGroup(group);
+          },
+        }));
+
+      const spaceMatches = prioritizedSpaces
+        .filter((space) => {
+          const hay = normalizeText(
+            [
+              space.title,
+              space.shortTitle,
+              space.description,
+              space.filterOptions.map((o) => o.label).join(' '),
+            ].join(' '),
+          );
+          return hay.includes(norm);
+        })
+        .slice(0, 5)
+        .map((space) => ({
+          id: `comm-${space.slug}`,
+          title: space.title,
+          subtitle: 'Espacio de comunidad',
+          action: () => {
+            setSuggestionsOpen(false);
+            navigate(`/estudiante/comunidad/${space.slug}`);
+          },
+        }));
+
+      return [...groupMatches, ...spaceMatches].slice(0, 6);
+    }
+
+    const serviceMatches = ORBI_LEGAL_SERVICE_CATEGORIES.filter((srv) => {
+      const hay = normalizeText(
+        [srv.title, srv.audience, srv.summary, srv.deliverables.join(' ')].join(' '),
+      );
+      return hay.includes(norm);
+    }).map((srv) => ({
+      id: `srv-${srv.id}`,
+      title: srv.title,
+      subtitle: srv.audience,
+      action: () => {
+        setSuggestionsOpen(false);
+        navigate(
+          srv.id === 'documentos-minutas'
+            ? '/estudiante/documentos'
+            : `/estudiante/servicios?q=${encodeURIComponent(trimmed)}`,
+        );
+      },
+    }));
+
+    const docMatches = ORBI_DOCUMENT_TYPES.filter((doc) => {
+      const hay = normalizeText([doc.title, doc.area, doc.description].join(' '));
+      return hay.includes(norm);
+    }).map((doc) => ({
+      id: `doc-${doc.id}`,
+      title: doc.title,
+      subtitle: doc.area,
+      action: () => {
+        setSuggestionsOpen(false);
+        navigate('/estudiante/documentos');
+      },
+    }));
+
+    return [...serviceMatches, ...docMatches].slice(0, 6);
+  }, [mode, query, prioritizedProfessors, prioritizedGroups, prioritizedSpaces, navigate]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = query.trim();
+    setSuggestionsOpen(false);
+
+    if (mode === 'profesores') {
+      if (!studentProfile.hasExploredProfessors) {
+        updateStudentProfile({ hasExploredProfessors: true });
+      }
+      navigate(
+        trimmed ? `/estudiante/explorar?q=${encodeURIComponent(trimmed)}` : '/estudiante/explorar',
+      );
+      return;
+    }
+    if (mode === 'comunidad') {
+      navigate(
+        trimmed ? `/estudiante/comunidad?q=${encodeURIComponent(trimmed)}` : '/estudiante/comunidad',
+      );
+      return;
+    }
+    navigate(
+      trimmed ? `/estudiante/servicios?q=${encodeURIComponent(trimmed)}` : '/estudiante/servicios',
     );
-  }, [realProfessors, selectedArea]);
-
-  const goPrevMonth = () => {
-    if (viewMonth === 0) {
-      setViewYear((y) => y - 1);
-      setViewMonth(11);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
   };
 
-  const goNextMonth = () => {
-    if (viewMonth === 11) {
-      setViewYear((y) => y + 1);
-      setViewMonth(0);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
+  const scrollCategoryRail = (direction: 'left' | 'right') => {
+    const el = categoryRailRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction === 'right' ? 280 : -280, behavior: 'smooth' });
   };
 
-  const goToday = () => {
-    setViewYear(today.getFullYear());
-    setViewMonth(today.getMonth());
-    setSelectedIso(todayIso);
-    setAgendaMode('day');
-  };
+  /* ------------------------------------------------------------------ */
+  /* Reusable section renderers (reordered dynamically, never duplicated) */
+  /* ------------------------------------------------------------------ */
+  const renderProfessorsSection = () => (
+    <section
+      key="professors"
+      aria-labelledby="home-professors-heading"
+      className="border-t border-[#E7E4E0] pt-12"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+        <div>
+          <h2
+            id="home-professors-heading"
+            className="text-[26px] sm:text-[30px] font-medium text-[#1F1B24] leading-[1.2]"
+          >
+            Profesores destacados
+          </h2>
+          <p className="mt-2 text-[15px] text-[#5F5A66]">
+            {interests.length > 0 && prioritizedProfessors.length > 0
+              ? 'Priorizamos perfiles relacionados con tus intereses.'
+              : 'Abogados y docentes registrados en ORBI listos para compartir su experiencia.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleGoExplore}
+          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+        >
+          Ver todos
+          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </div>
 
-  const visibleAgendaClasses = agendaMode === 'day' ? selectedDayClasses : upcomingClasses;
+      {prioritizedProfessors.length === 0 ? (
+        <div className="py-12 px-4 text-center max-w-[520px] mx-auto">
+          <h3 className="text-[20px] font-medium text-[#1F1B24] leading-[1.3]">
+            Los primeros profesores aparecerán aquí
+          </h3>
+          <p className="mt-3 text-[15px] text-[#5F5A66] leading-[1.6]">
+            A medida que abogados y docentes reales completen su perfil profesional en ORBI, podrás
+            descubrir sus especialidades y tarifas desde este espacio.
+          </p>
+          <div className="mt-6">
+            <PrivateButton onClick={handleGoExplore}>Explorar profesores</PrivateButton>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
+          {prioritizedProfessors.slice(0, 4).map((prof) => (
+            <article key={prof.id} className="group flex flex-col">
+              <div className="aspect-[4/3] rounded-[8px] bg-[#ECEAE5] overflow-hidden flex items-center justify-center">
+                {prof.avatarUrl ? (
+                  <img
+                    src={prof.avatarUrl}
+                    alt={`Fotografía de ${prof.fullName}`}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <span className="text-[28px] font-medium text-[#5F5A66] select-none">
+                    {getProfessorInitials(prof.fullName)}
+                  </span>
+                )}
+              </div>
 
-  const startSteps = [
-    {
-      num: '01',
-      title: 'Encuentra tu profesor',
-      description:
-        'Explora los perfiles de abogados y profesores, conoce sus especialidades y encuentra a la persona que mejor se adapte a tus objetivos.',
-      icon: <Compass className="w-5 h-5" strokeWidth={1.65} />,
-      accent: 'from-[#5A0E8F] to-[#43076E]',
-    },
-    {
-      num: '02',
-      title: 'Agenda una clase de prueba',
-      description:
-        'Agenda una clase de prueba de 25 minutos para conocer al profesor, conversar sobre tus objetivos y descubrir su metodología de enseñanza.',
-      icon: <Clock className="w-5 h-5" strokeWidth={1.65} />,
-      accent: 'from-[#7C3AED] to-[#6D28D9]',
-    },
-    {
-      num: '03',
-      title: 'Continúa aprendiendo',
-      description:
-        'Después de tu clase de prueba, podrás continuar tu aprendizaje mediante las modalidades de clases o paquetes disponibles en ORBI.',
-      icon: <GraduationCap className="w-5 h-5" strokeWidth={1.65} />,
-      accent: 'from-[#A21CAF] to-[#C026D3]',
-    },
-  ];
+              <div className="pt-3.5 space-y-1 flex-1 flex flex-col justify-between">
+                <div>
+                  <h3 className="text-[16px] font-medium text-[#1F1B24] leading-[1.35] truncate">
+                    {prof.fullName}
+                  </h3>
+                  {prof.specialties.length > 0 && (
+                    <p className="text-[14px] text-[#5F5A66] truncate mt-0.5">
+                      {prof.specialties[0]}
+                      {prof.specialties.length > 1 ? ` · +${prof.specialties.length - 1}` : ''}
+                    </p>
+                  )}
+                </div>
+
+                <div className="pt-2.5 flex items-center justify-between gap-2 text-[14px]">
+                  <span className="text-[#1F1B24] tabular-nums truncate">
+                    {prof.hourlyRateLabel || 'Perfil registrado'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfessor(prof)}
+                    className="font-medium text-[#3D0A5C] hover:underline underline-offset-4 cursor-pointer shrink-0"
+                  >
+                    Ver perfil
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
+  const renderCommunitySection = () => (
+    <section
+      key="community"
+      aria-labelledby="home-community-heading"
+      className="border-t border-[#E7E4E0] pt-12 space-y-10"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2
+            id="home-community-heading"
+            className="text-[26px] sm:text-[30px] font-medium text-[#1F1B24] leading-[1.2]"
+          >
+            Descubre la comunidad ORBI
+          </h2>
+          <p className="mt-2 text-[15px] text-[#5F5A66]">
+            Espacios colaborativos para estudiar, debatir y fortalecer el criterio jurídico.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/estudiante/comunidad')}
+          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+        >
+          Explorar comunidad
+          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-5 gap-y-8">
+        {prioritizedSpaces.map((space) => (
+          <button
+            key={space.slug}
+            type="button"
+            onClick={() => navigate(`/estudiante/comunidad/${space.slug}`)}
+            className="group text-left flex flex-col cursor-pointer rounded-[8px]"
+          >
+            <div
+              data-orbi-art-slot={`community-${space.slug}`}
+              className="w-full aspect-[4/3] rounded-[8px] bg-[#ECEAE5] group-hover:bg-[#E2DFD9] transition-colors"
+              aria-hidden="true"
+            />
+            <span className="mt-3 text-[15px] sm:text-[16px] font-medium text-[#1F1B24] leading-[1.35] group-hover:text-[#3D0A5C] transition-colors">
+              {space.title}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {prioritizedGroups.length > 0 && (
+        <div className="pt-4 space-y-4">
+          <h3 className="text-[18px] font-medium text-[#1F1B24]">Grupos y actividades disponibles</h3>
+          <div className="divide-y divide-[#E7E4E0] border-t border-b border-[#E7E4E0]">
+            {prioritizedGroups.map((group) => {
+              const availability = getAvailabilityStatus(group, allMemberships);
+              const remaining = getRemainingSpots(group, allMemberships);
+              const membership = membershipByGroupId.get(group.id);
+              return (
+                <div
+                  key={group.id}
+                  className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-[16px] font-medium text-[#1F1B24]">{group.title}</h4>
+                      <span className="text-[14px] text-[#5F5A66]">{availability}</span>
+                    </div>
+                    <p className="text-[14px] text-[#5F5A66]">
+                      {group.area} · {group.meetingSchedule} ·{' '}
+                      {group.isFree ? 'Gratis' : group.priceLabel || 'Con costo'}
+                      {remaining !== null ? ` · ${remaining} cupos disponibles` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveGroup(group)}
+                    className="text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 cursor-pointer self-start sm:self-center shrink-0"
+                  >
+                    {membership?.status === 'joined'
+                      ? 'Ver grupo'
+                      : membership?.status === 'pending'
+                        ? 'Ver solicitud'
+                        : 'Ver y unirme'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+
+  const renderServicesSection = () => (
+    <section key="services" aria-labelledby="home-services-heading" className="border-t border-[#E7E4E0] pt-12">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
+        <div>
+          <h2
+            id="home-services-heading"
+            className="text-[26px] sm:text-[30px] font-medium text-[#1F1B24] leading-[1.2]"
+          >
+            Servicios jurídicos
+          </h2>
+          <p className="mt-2 text-[15px] text-[#5F5A66]">
+            Modalidades de orientación, acompañamiento y elaboración documental en ORBI.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/estudiante/servicios')}
+          className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
+        >
+          Ver servicios
+          <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 border-t border-[#E7E4E0]">
+        {ORBI_LEGAL_SERVICE_CATEGORIES.map((srv, index) => {
+          const targetRoute =
+            srv.id === 'documentos-minutas'
+              ? '/estudiante/documentos'
+              : `/estudiante/servicios?solicitar=${encodeURIComponent(srv.id)}`;
+          const isLeftCol = index % 2 === 0;
+          return (
+            <button
+              key={srv.id}
+              type="button"
+              onClick={() => navigate(targetRoute)}
+              className={`group text-left py-8 border-b border-[#E7E4E0] flex items-start gap-4 cursor-pointer transition-colors hover:bg-[#F4F2EE]/60 ${
+                isLeftCol ? 'md:pr-10 md:border-r md:border-[#E7E4E0]' : 'md:pl-10'
+              }`}
+            >
+              <span className="text-[#1F1B24] group-hover:text-[#3D0A5C] transition-colors shrink-0 mt-0.5">
+                {SERVICE_ICONS[srv.id] ?? <Briefcase className="w-5 h-5" strokeWidth={1.6} />}
+              </span>
+              <div className="space-y-1.5 min-w-0">
+                <h3 className="text-[18px] font-medium text-[#1F1B24] leading-[1.3] group-hover:text-[#3D0A5C] transition-colors">
+                  {srv.title}
+                </h3>
+                <p className="text-[15px] text-[#5F5A66] leading-[1.6]">{srv.summary}</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   return (
-    <div className="space-y-12 pb-8 max-w-[1200px] mx-auto">
-      {/* Minimal personal greeting */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1">
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-[#7D6AB5]">Tu espacio de aprendizaje</p>
-          <h1 className="font-display text-[30px] sm:text-[36px] font-semibold tracking-[-0.024em] text-[#1A0B2E] leading-[1.12]">
-            Hola{greetingFirstName}
-          </h1>
-        </div>
-        <OrbiButton
-          variant="secondary"
-          size="sm"
-          onClick={() => navigate('/estudiante/explorar')}
-        >
-          <Compass className="w-4 h-4 text-[#55087C]" />
-          Explorar profesores
-        </OrbiButton>
-      </header>
+    <div className="orbi-home-editorial max-w-[1120px] mx-auto pb-16 space-y-10">
+      {/* 1. Saludo corto y acceso discreto a mensajes */}
+      <section
+        aria-label="Saludo"
+        className="relative z-10 flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#E7E4E0]"
+      >
+        <p className="text-[16px] sm:text-[18px] font-medium text-[#1F1B24]">
+          {firstName ? `Hola, ${firstName}` : 'Hola'}
+        </p>
 
-      {/* ================================================================ */}
-      {/* SECCIÓN 1: MIS CLASES (Calendario + Agenda limpia)               */}
-      {/* ================================================================ */}
-      <section aria-labelledby="student-classes-heading" className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1">
-            <h2
-              id="student-classes-heading"
-              className="font-display text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#1A0B2E] leading-[1.2]"
-            >
-              Mis clases
-            </h2>
-            <p className="text-[15.5px] text-[#5B526B] leading-relaxed">
-              Organiza tus próximas clases y mantente al día con tu aprendizaje.
-            </p>
-          </div>
-
+        <div className="flex flex-wrap items-center gap-3 text-[14px]">
+          <span className="text-[#5F5A66] tabular-nums">
+            {unreadMessagesCount === 0
+              ? 'Todavía no tienes conversaciones'
+              : unreadMessagesCount === 1
+                ? '1 mensaje sin leer'
+                : `${unreadMessagesCount} mensajes sin leer`}
+          </span>
           <button
             type="button"
-            onClick={() => navigate('/estudiante/calendario')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#43076E] hover:text-[#C026D3] transition-colors self-start sm:self-auto cursor-pointer whitespace-nowrap"
+            onClick={() => navigate('/estudiante/mensajes')}
+            className="inline-flex items-center gap-1.5 font-medium text-[#3D0A5C] hover:underline underline-offset-4 cursor-pointer whitespace-nowrap"
           >
-            Ver calendario completo
-            <ArrowUpRight className="w-4 h-4" />
+            Ver mensajes
+            <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
+      </section>
 
-        {/* Clean 2-pane architectural calendar composition inspired by reference */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl bg-white border border-[#E7DDF4] shadow-[0_14px_38px_-24px_rgba(43,4,79,0.22)] overflow-hidden">
-          {/* Left Pane: Monthly Interactive Calendar */}
-          <div className="lg:col-span-7 p-5 sm:p-7 space-y-5 border-b lg:border-b-0 lg:border-r border-[#EFE9F8]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <CalendarIcon className="w-5 h-5 text-[#6D28D9]" strokeWidth={1.7} />
-                <h3 className="font-display text-[20px] sm:text-[22px] font-semibold tracking-[-0.018em] text-[#1A0B2E]">
-                  {formatMonthTitle(viewYear, viewMonth)}
-                </h3>
-              </div>
+      {/* 2. Título principal, pestañas, buscador y categorías */}
+      <section
+        aria-labelledby="orbi-home-title"
+        className="relative py-8 sm:py-12 lg:py-14 -mx-2 sm:-mx-4 px-2 sm:px-4"
+      >
+        <HomeOrbitalBackdrop />
+        <div className="relative z-20 text-center max-w-[720px] mx-auto">
+          <h1
+            id="orbi-home-title"
+            className="text-[28px] sm:text-[34px] lg:text-[38px] font-medium leading-[1.15] tracking-[-0.025em] text-[#1F1B24]"
+          >
+            Todo el mundo jurídico, en un solo lugar
+          </h1>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={goToday}
-                  className="h-8 px-3 text-xs font-semibold text-[#43076E] bg-[#F5EEFD] hover:bg-[#EBDCF9] rounded-lg transition-colors cursor-pointer"
-                >
-                  Hoy
-                </button>
-                <button
-                  type="button"
-                  onClick={goPrevMonth}
-                  aria-label="Mes anterior"
-                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E6DDF4] text-[#4E455F] hover:text-[#43076E] hover:bg-[#FAF7FD] transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={goNextMonth}
-                  aria-label="Mes siguiente"
-                  className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-[#E6DDF4] text-[#4E455F] hover:text-[#43076E] hover:bg-[#FAF7FD] transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+          <p className="mt-3 text-[15px] sm:text-[16px] leading-[1.6] text-[#5F5A66] max-w-[560px] mx-auto">
+            Aprende, encuentra asesoría y conecta con una comunidad que comparte tu interés por el
+            Derecho.
+          </p>
 
-            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
-              {WEEKDAYS.map((dayName) => (
-                <div
-                  key={dayName}
-                  className="pb-2 text-[11.5px] sm:text-xs font-semibold uppercase tracking-[0.06em] text-[#837798]"
-                >
-                  {dayName}
-                </div>
-              ))}
-
-              {calendarCells.map((cell) => {
-                const dayClasses = classesByDate.get(cell.iso) ?? [];
-                const hasActive = dayClasses.some((c) => c.status !== 'Cancelada');
-                const isSelected = cell.iso === selectedIso;
-                const isToday = cell.iso === todayIso;
-
+          <div ref={searchBoxRef} className="mt-8 max-w-[680px] mx-auto relative">
+            <div
+              role="tablist"
+              aria-label="Categoría de búsqueda"
+              className="flex items-center justify-center gap-7 sm:gap-9 border-b border-[#E7E4E0] mb-5 overflow-x-auto orbi-home-scrollbar-none"
+            >
+              {(['profesores', 'comunidad', 'servicios'] as DiscoveryMode[]).map((key) => {
+                const active = mode === key;
                 return (
                   <button
-                    key={cell.iso}
+                    key={key}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => {
-                      setSelectedIso(cell.iso);
-                      setAgendaMode('day');
+                      setMode(key);
+                      setSuggestionsOpen(false);
+                      categoryRailRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
                     }}
-                    aria-label={`${formatDayHeading(cell.iso)}${
-                      dayClasses.length > 0 ? `, ${dayClasses.length} clase(s)` : ''
-                    }`}
-                    aria-pressed={isSelected}
-                    className={`relative h-12 sm:h-14 rounded-xl flex flex-col items-center justify-center gap-1 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CE8] ${
-                      isSelected
-                        ? 'bg-[#3B0663] text-white shadow-[0_8px_18px_-10px_rgba(59,6,99,0.55)] font-semibold'
-                        : cell.inMonth
-                          ? isToday
-                            ? 'bg-[#F4EDFD] text-[#3B0663] font-semibold ring-1 ring-inset ring-[#D8C5F2]'
-                            : 'text-[#1A0B2E] hover:bg-[#F7F3FC]'
-                          : 'text-[#B2A7C4] hover:bg-[#FAF8FD]'
+                    className={`pb-3 text-[15px] whitespace-nowrap transition-colors border-b-2 -mb-px cursor-pointer ${
+                      active
+                        ? 'border-[#3D0A5C] text-[#3D0A5C] font-medium'
+                        : 'border-transparent text-[#5F5A66] hover:text-[#1F1B24] font-normal'
                     }`}
                   >
-                    <span className="text-[14px] sm:text-[15px] tabular-nums leading-none">
-                      {cell.day}
-                    </span>
-                    {dayClasses.length > 0 && (
-                      <span
-                        className={`flex items-center gap-0.5 ${
-                          isSelected ? 'opacity-95' : 'opacity-100'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isSelected
-                              ? 'bg-[#F0ABFC]'
-                              : hasActive
-                                ? 'bg-[#C026D3]'
-                                : 'bg-[#DC2626]'
-                          }`}
-                        />
-                        {dayClasses.length > 1 && (
-                          <span
-                            className={`text-[10px] font-semibold leading-none tabular-nums ${
-                              isSelected ? 'text-white' : 'text-[#55087C]'
-                            }`}
-                          >
-                            {dayClasses.length}
-                          </span>
-                        )}
-                      </span>
-                    )}
+                    {MODE_META[key].label}
                   </button>
                 );
               })}
             </div>
-          </div>
 
-          {/* Right Pane: Selected Date / Upcoming Agenda */}
-          <div className="lg:col-span-5 bg-[#FAF8FE] p-5 sm:p-7 flex flex-col justify-between gap-5">
-            {scheduledClasses.length === 0 ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-6 px-3 space-y-4">
-                <div className="w-12 h-12 rounded-2xl bg-white border border-[#E6DDF4] text-[#6D28D9] flex items-center justify-center shadow-[0_8px_20px_-12px_rgba(67,7,110,0.22)]">
-                  <CalendarIcon className="w-5 h-5" strokeWidth={1.6} />
-                </div>
-                <div className="space-y-1.5 max-w-xs">
-                  <h3 className="font-display text-[20px] font-semibold text-[#1A0B2E] leading-snug">
-                    Todavía no tienes clases programadas
-                  </h3>
-                  <p className="text-[14.5px] text-[#5B526B] leading-relaxed">
-                    Encuentra un profesor para comenzar a organizar tus sesiones y acceder al aula
-                    virtual.
-                  </p>
-                </div>
-                <OrbiButton
-                  size="sm"
-                  onClick={() => navigate('/estudiante/explorar')}
-                >
-                  Explorar profesores
-                  <ArrowRight className="w-4 h-4" />
-                </OrbiButton>
-              </div>
-            ) : (
-              <div className="flex-1 flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium uppercase tracking-[0.12em] text-[#837798]">
-                      {agendaMode === 'day' ? 'Clases del día' : 'Próximas sesiones'}
-                    </p>
-                    <h3 className="font-display text-[19px] font-semibold text-[#1A0B2E] truncate">
-                      {agendaMode === 'day'
-                        ? formatDayHeading(selectedIso)
-                        : `${upcomingClasses.length} ${
-                            upcomingClasses.length === 1 ? 'clase' : 'clases'
-                          }`}
-                    </h3>
-                  </div>
-
-                  <div className="inline-flex p-0.5 bg-[#EFE8FA] rounded-lg shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setAgendaMode('upcoming')}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        agendaMode === 'upcoming'
-                          ? 'bg-white text-[#3B0663] shadow-sm'
-                          : 'text-[#5B526B] hover:text-[#1A0B2E]'
-                      }`}
-                    >
-                      Próximas
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAgendaMode('day')}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
-                        agendaMode === 'day'
-                          ? 'bg-white text-[#3B0663] shadow-sm'
-                          : 'text-[#5B526B] hover:text-[#1A0B2E]'
-                      }`}
-                    >
-                      Día
-                    </button>
-                  </div>
-                </div>
-
-                {visibleAgendaClasses.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-2">
-                    <p className="text-[15px] font-medium text-[#1A0B2E]">
-                      Sin clases para esta fecha
-                    </p>
-                    <p className="text-[14px] text-[#5B526B]">
-                      Selecciona otro día marcado o consulta tus próximas clases.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3 overflow-y-auto max-h-[340px] pr-0.5">
-                    {visibleAgendaClasses.map((item) => {
-                      const meta = getStatusMeta(item.status);
-                      return (
-                        <article
-                          key={item.id}
-                          className={`bg-white rounded-xl border border-[#E7DDF4] border-l-[3px] ${meta.accentClass} p-4 space-y-2.5 shadow-[0_6px_18px_-14px_rgba(43,4,79,0.2)]`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <h4 className="font-display text-[16.5px] font-semibold text-[#1A0B2E] leading-snug">
-                                {item.title}
-                              </h4>
-                              <p className="flex items-center gap-1.5 text-[13.5px] text-[#5B526B] mt-0.5">
-                                <User className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" />
-                                <span className="truncate">{item.professorName}</span>
-                              </p>
-                            </div>
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11.5px] font-medium shrink-0 ${meta.badgeClass}`}
-                            >
-                              {meta.icon}
-                              {meta.label}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F3EEF9]">
-                            <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#5B526B] tabular-nums">
-                              <span>{formatCompactDate(item.date)}</span>
-                              <span className="inline-flex items-center gap-1">
-                                <Clock className="w-3.5 h-3.5 text-[#7C3AED]" />
-                                {item.startTime}
-                                {item.durationMinutes ? ` · ${item.durationMinutes} min` : ''}
-                              </span>
-                            </div>
-
-                            {meta.canEnterClassroom && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(`/estudiante/aula?clase=${encodeURIComponent(item.id)}`)
-                                }
-                                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#43076E] hover:text-[#C026D3] transition-colors cursor-pointer"
-                              >
-                                <MonitorPlay className="w-3.5 h-3.5" />
-                                Entrar al aula
-                              </button>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
+            <form onSubmit={handleSearchSubmit} className="relative">
+              <div className="flex items-center gap-2 bg-white border border-[#E7E4E0] rounded-[8px] pl-4 pr-2 py-2 focus-within:border-[#3D0A5C] transition-colors">
+                <Search
+                  className="w-[18px] h-[18px] text-[#5F5A66] shrink-0"
+                  strokeWidth={1.7}
+                  aria-hidden="true"
+                />
+                <label htmlFor="orbi-home-search" className="sr-only">
+                  Buscar en {MODE_META[mode].label}
+                </label>
+                <input
+                  id="orbi-home-search"
+                  type="text"
+                  value={query}
+                  onFocus={() => {
+                    if (query.trim()) setSuggestionsOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setSuggestionsOpen(e.target.value.trim().length > 0);
+                  }}
+                  placeholder={MODE_META[mode].placeholder}
+                  className="flex-1 min-w-0 bg-transparent text-[15px] text-[#1F1B24] placeholder:text-[#5F5A66]/80 focus:outline-none py-1.5"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery('');
+                      setSuggestionsOpen(false);
+                    }}
+                    aria-label="Limpiar búsqueda"
+                    className="p-2 rounded-[8px] text-[#5F5A66] hover:text-[#1F1B24] hover:bg-[#F3F1ED] cursor-pointer shrink-0 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 )}
+                <button
+                  type="submit"
+                  className="h-10 px-5 rounded-[8px] bg-[#3D0A5C] hover:bg-[#2F0747] text-white text-[14px] font-medium transition-colors cursor-pointer shrink-0"
+                >
+                  Buscar
+                </button>
               </div>
-            )}
+
+              {suggestionsOpen && query.trim().length > 0 && (
+                <div
+                  role="listbox"
+                  aria-label="Sugerencias de búsqueda"
+                  className="absolute left-0 right-0 top-[calc(100%+6px)] bg-white border border-[#E7E4E0] rounded-[8px] py-1 text-left z-40"
+                >
+                  {liveSuggestions.length === 0 ? (
+                    <div className="px-4 py-4">
+                      <p className="text-[14px] font-medium text-[#1F1B24]">
+                        Sin coincidencias directas para “{query.trim()}”
+                      </p>
+                      <p className="text-[14px] text-[#5F5A66] mt-0.5">
+                        Presiona Buscar para abrir {MODE_META[mode].label} con este filtro.
+                      </p>
+                    </div>
+                  ) : (
+                    liveSuggestions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={item.action}
+                        className="w-full px-4 py-2.5 text-left hover:bg-[#F4F2EE] transition-colors cursor-pointer border-b last:border-b-0 border-[#E7E4E0]/60"
+                      >
+                        <p className="text-[14px] font-medium text-[#1F1B24] truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[14px] text-[#5F5A66] truncate">{item.subtitle}</p>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </form>
           </div>
         </div>
-      </section>
 
-      {/* ================================================================ */}
-      {/* SECCIÓN 2: ENCUENTRA TU PRÓXIMO PROFESOR                         */}
-      {/* ================================================================ */}
-      <section
-        aria-labelledby="student-professors-heading"
-        className="pt-8 border-t border-[#EAE2F5] space-y-6"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1">
-            <h2
-              id="student-professors-heading"
-              className="font-display text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#1A0B2E] leading-[1.2]"
-            >
-              Encuentra tu próximo profesor
-            </h2>
-            <p className="text-[15.5px] text-[#5B526B] leading-relaxed">
-              Aprende directamente con abogados expertos en diferentes áreas del Derecho.
-            </p>
+        <div className="relative z-10 mt-8 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => scrollCategoryRail('left')}
+            aria-label="Categorías anteriores"
+            className="hidden sm:inline-flex w-8 h-8 rounded-[8px] border border-[#E7E4E0] bg-white text-[#5F5A66] hover:border-[#3D0A5C] hover:text-[#3D0A5C] items-center justify-center transition-colors shrink-0 cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" strokeWidth={1.7} />
+          </button>
+
+          <div
+            ref={categoryRailRef}
+            className="flex-1 flex items-center gap-2 overflow-x-auto orbi-home-scrollbar-none scroll-smooth"
+          >
+            {quickCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => navigate(cat.to)}
+                className="px-4 py-2 rounded-[8px] border border-[#E7E4E0] bg-white text-[14px] font-normal text-[#1F1B24] hover:border-[#3D0A5C] hover:text-[#3D0A5C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
 
           <button
             type="button"
-            onClick={() => navigate('/estudiante/explorar')}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#43076E] hover:text-[#C026D3] transition-colors self-start sm:self-auto cursor-pointer whitespace-nowrap"
+            onClick={() => scrollCategoryRail('right')}
+            aria-label="Siguientes categorías"
+            className="hidden sm:inline-flex w-8 h-8 rounded-[8px] border border-[#E7E4E0] bg-white text-[#5F5A66] hover:border-[#3D0A5C] hover:text-[#3D0A5C] items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
-            Explorar áreas
-            <ArrowUpRight className="w-4 h-4" />
+            <ChevronRight className="w-4 h-4" strokeWidth={1.7} />
           </button>
         </div>
+      </section>
 
-        {/* Clean specialty filters */}
-        {realProfessors.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            {LEGAL_AREAS.map((area) => {
-              const active = selectedArea === area;
+      {/* 5. Mis grupos (solo si ya pertenece o tiene solicitud pendiente) */}
+      {myGroups.length > 0 && (
+        <section
+          aria-labelledby="home-my-groups-heading"
+          className="border-t border-[#E7E4E0] pt-12"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
+            <h2
+              id="home-my-groups-heading"
+              className="text-[26px] sm:text-[30px] font-medium text-[#1F1B24] leading-[1.2]"
+            >
+              Mis grupos
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('/estudiante/mi-actividad?tab=comunidades')}
+              className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 cursor-pointer"
+            >
+              Ver en Mi actividad
+              <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+            </button>
+          </div>
+
+          <div className="divide-y divide-[#E7E4E0] border-t border-b border-[#E7E4E0]">
+            {myGroups.map(({ group, membership }) => {
+              const space = getCommunitySpaceBySlug(group.spaceSlug);
+              const nextMeeting = formatMeetingDate(group.nextMeetingDate, group.nextMeetingTime);
+              const isPending = membership.status === 'pending';
               return (
-                <button
-                  key={area}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedArea(area)}
-                  className={`px-3.5 py-2 text-sm font-medium rounded-lg border whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#3B0663] text-white border-[#3B0663]'
-                      : 'bg-white text-[#5B526B] border-[#E4DAF3] hover:border-[#8B6CE8] hover:text-[#1A0B2E]'
-                  }`}
+                <div
+                  key={group.id}
+                  className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                 >
-                  {area}
-                </button>
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="text-[17px] font-medium text-[#1F1B24]">{group.title}</h3>
+                      <span
+                        className={`text-[14px] px-2.5 py-0.5 rounded-[8px] border ${
+                          isPending
+                            ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+                            : 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                        }`}
+                      >
+                        {isPending ? 'Pendiente de aprobación' : 'Miembro'}
+                      </span>
+                    </div>
+                    <p className="text-[14px] text-[#5F5A66]">
+                      {space ? space.shortTitle : 'Comunidad'} · {group.area}
+                      {nextMeeting ? ` · Próximo encuentro: ${nextMeeting}` : ` · ${group.meetingSchedule}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveGroup(group)}
+                    className="text-[14px] font-medium text-[#3D0A5C] hover:underline underline-offset-4 cursor-pointer self-start sm:self-center shrink-0"
+                  >
+                    Ver grupo
+                  </button>
+                </div>
               );
             })}
           </div>
-        )}
+        </section>
+      )}
 
-        {filteredProfessors.length === 0 ? (
-          <div className="rounded-2xl bg-[#F7F3FC]/80 border border-[#E8DFF5] px-6 py-12 sm:py-14 flex flex-col items-center text-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-white border border-[#E4D9F4] text-[#55087C] flex items-center justify-center shadow-[0_8px_20px_-14px_rgba(67,7,110,0.22)]">
-              <Users className="w-5 h-5" strokeWidth={1.6} />
-            </div>
-            <div className="space-y-2 max-w-md">
-              <h3 className="font-display text-[21px] sm:text-[22px] font-semibold text-[#1A0B2E] leading-[1.26]">
-                {selectedArea !== 'Todas'
-                  ? `No hay profesores en ${selectedArea}`
-                  : 'Estamos preparando este espacio para que puedas descubrir a tus próximos profesores'}
-              </h3>
-              <p className="text-[15px] text-[#5B526B] leading-relaxed">
-                {selectedArea !== 'Todas'
-                  ? 'Prueba con otra especialidad o revisa todas las áreas jurídicas.'
-                  : 'A medida que abogados y profesores reales completen su perfil en ORBI, los encontrarás aquí.'}
-              </p>
-            </div>
-            {selectedArea !== 'Todas' ? (
-              <OrbiButton variant="secondary" size="sm" onClick={() => setSelectedArea('Todas')}>
-                Mostrar todas las áreas
-              </OrbiButton>
-            ) : (
-              <OrbiButton
-                variant="secondary"
-                size="sm"
-                onClick={() => navigate('/estudiante/explorar')}
-              >
-                Explorar áreas jurídicas
-                <ArrowRight className="w-4 h-4" />
-              </OrbiButton>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredProfessors.map((prof) => (
-              <article
-                key={prof.id}
-                className="group rounded-2xl bg-white border border-[#E7DDF4] overflow-hidden flex flex-col justify-between shadow-[0_10px_28px_-20px_rgba(43,4,79,0.22)] hover:border-[#C5B3E6] hover:shadow-[0_18px_36px_-22px_rgba(67,7,110,0.28)] transition-all duration-200"
-              >
-                <div>
-                  {/* Photo-forward portrait header */}
-                  <div className="aspect-[16/11] bg-gradient-to-br from-[#F2EAFB] via-[#FAF7FE] to-[#E6D9F9] overflow-hidden flex items-center justify-center">
-                    {prof.avatarUrl ? (
-                      <img
-                        src={prof.avatarUrl}
-                        alt={`Fotografía de ${prof.fullName}`}
-                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-                      />
-                    ) : (
-                      <span className="font-display text-[38px] font-semibold text-[#55087C]/70 select-none">
-                        {getInitials(prof.fullName)}
-                      </span>
-                    )}
-                  </div>
+      {/* 6. Profesores, Comunidad y Servicios en el orden adaptado a intereses */}
+      {sectionOrder.map((key) => {
+        if (key === 'professors') return renderProfessorsSection();
+        if (key === 'community') return renderCommunitySection();
+        return renderServicesSection();
+      })}
 
-                  <div className="p-5 space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="font-display text-[19px] font-semibold text-[#1A0B2E] leading-snug truncate">
-                          {prof.fullName}
-                        </h3>
-                        {prof.specialties.length > 0 && (
-                          <p className="text-sm font-medium text-[#6D28D9] truncate mt-0.5">
-                            {prof.specialties[0]}
-                            {prof.specialties.length > 1 ? ` · +${prof.specialties.length - 1}` : ''}
-                          </p>
-                        )}
-                      </div>
+      {/* Modal de grupo / actividad de comunidad */}
+      {activeGroup && (
+        <CommunityGroupModal
+          group={activeGroup}
+          userEmail={user.email}
+          allMemberships={allMemberships}
+          membership={membershipByGroupId.get(activeGroup.id)}
+          onClose={() => setActiveGroup(null)}
+          onMembershipsChange={() => setMembershipVersion((v) => v + 1)}
+        />
+      )}
 
-                      {typeof prof.rating === 'number' && prof.reviewCount && prof.reviewCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#1A0B2E] shrink-0 tabular-nums">
-                          <Star className="w-3.5 h-3.5 text-[#C026D3] fill-[#C026D3]" />
-                          {prof.rating.toFixed(1)}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {(prof.headline || prof.bio) && (
-                      <p className="text-[14.5px] text-[#5B526B] leading-relaxed line-clamp-2">
-                        {prof.headline || prof.bio}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="px-5 pb-5 pt-3 border-t border-[#F2ECF9] flex items-center justify-between gap-3">
-                  {prof.hourlyRateLabel ? (
-                    <span className="text-sm font-semibold text-[#1A0B2E] tabular-nums">
-                      {prof.hourlyRateLabel}
-                    </span>
-                  ) : (
-                    <span className="text-sm text-[#7D7292]">Perfil registrado</span>
-                  )}
-
-                  <OrbiButton
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setActiveProfessor(prof)}
-                  >
-                    Ver perfil
-                  </OrbiButton>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* ================================================================ */}
-      {/* SECCIÓN 3: COMIENZA A APRENDER EN ORBI (3 pasos visuales)        */}
-      {/* ================================================================ */}
-      <section
-        aria-labelledby="student-steps-heading"
-        className="pt-8 border-t border-[#EAE2F5] space-y-8"
-      >
-        <div className="max-w-xl space-y-1.5">
-          <h2
-            id="student-steps-heading"
-            className="font-display text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#1A0B2E] leading-[1.2]"
-          >
-            Comienza a aprender en ORBI
-          </h2>
-          <p className="text-[15.5px] text-[#5B526B] leading-relaxed">
-            Encuentra un profesor, conoce su metodología y comienza tu aprendizaje.
-          </p>
-        </div>
-
-        {/* Open horizontal 3-step journey with subtle connecting lines */}
-        <div className="relative grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10">
-          {/* Desktop subtle connecting line behind step markers */}
-          <div
-            aria-hidden="true"
-            className="hidden md:block absolute left-10 right-10 top-6 h-px bg-gradient-to-r from-[#D5C3F0] via-[#E5C9F4] to-[#E9D7F7]"
-          />
-
-          {startSteps.map((step) => (
-            <div key={step.num} className="group relative space-y-4">
-              <div className="flex items-center gap-3.5">
-                <span
-                  className={`relative z-10 w-12 h-12 rounded-2xl bg-gradient-to-br ${step.accent} text-white flex items-center justify-center shadow-[0_10px_22px_-12px_rgba(67,7,110,0.48)] transition-transform duration-200 group-hover:-translate-y-0.5`}
-                >
-                  {step.icon}
-                </span>
-                <span className="font-mono text-sm font-medium text-[#8B6CE8] bg-[#FAF8FE] pr-2">
-                  Paso {step.num}
-                </span>
-              </div>
-
-              <div className="space-y-2 pr-2">
-                <h3 className="font-display text-[20px] font-semibold tracking-[-0.016em] text-[#1A0B2E] leading-[1.24]">
-                  {step.title}
-                </h3>
-                <p className="text-[15px] text-[#5B526B] leading-[1.64]">{step.description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <p className="text-sm text-[#7D7292] leading-relaxed flex items-center gap-2 pt-1">
-          <BookOpen className="w-4 h-4 text-[#8B6CE8] shrink-0" />
-          <span>
-            Las clases de prueba de 25 minutos y los paquetes de aprendizaje se habilitarán
-            próximamente junto con la apertura del directorio de profesores.
-          </span>
-        </p>
-      </section>
-
-      {/* Lightweight real professor detail modal */}
+      {/* Modal sobrio para perfil real de profesor */}
       {activeProfessor && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A0B2E]/40 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1F1B24]/45"
           role="dialog"
           aria-modal="true"
           aria-label={`Perfil de ${activeProfessor.fullName}`}
           onClick={() => setActiveProfessor(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl bg-white border border-[#E4D9F4] shadow-[0_24px_60px_-20px_rgba(26,11,46,0.4)] overflow-hidden"
+            className="w-full max-w-lg rounded-[8px] bg-[#FAFAF8] border border-[#E7E4E0] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-4 p-6 border-b border-[#EFE9F8]">
+            <div className="flex items-start justify-between gap-4 p-6 bg-white border-b border-[#E7E4E0]">
               <div className="flex items-center gap-4 min-w-0">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-[#F2EAFB] border border-[#E2D6F4] flex items-center justify-center shrink-0">
+                <div className="w-16 h-16 rounded-[8px] overflow-hidden bg-[#ECEAE5] flex items-center justify-center shrink-0">
                   {activeProfessor.avatarUrl ? (
                     <img
                       src={activeProfessor.avatarUrl}
@@ -852,17 +901,17 @@ export function StudentDashboardPage() {
                       className="w-full h-full object-cover object-top"
                     />
                   ) : (
-                    <span className="font-display text-[20px] font-semibold text-[#55087C]">
-                      {getInitials(activeProfessor.fullName)}
+                    <span className="orbi-home-serif text-[22px] font-medium text-[#5F5A66]">
+                      {getProfessorInitials(activeProfessor.fullName)}
                     </span>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-display text-[22px] font-semibold text-[#1A0B2E] leading-tight truncate">
+                  <h2 className="orbi-home-serif text-[24px] font-medium text-[#1F1B24] leading-tight truncate">
                     {activeProfessor.fullName}
-                  </h3>
+                  </h2>
                   {activeProfessor.headline && (
-                    <p className="text-sm text-[#5B526B] mt-0.5">{activeProfessor.headline}</p>
+                    <p className="text-[14px] text-[#5F5A66] mt-1">{activeProfessor.headline}</p>
                   )}
                 </div>
               </div>
@@ -870,7 +919,7 @@ export function StudentDashboardPage() {
                 type="button"
                 onClick={() => setActiveProfessor(null)}
                 aria-label="Cerrar perfil"
-                className="p-1.5 rounded-lg text-[#6E6480] hover:text-[#1A0B2E] hover:bg-[#F3ECFC] transition-colors cursor-pointer"
+                className="p-1.5 rounded-[8px] text-[#5F5A66] hover:text-[#1F1B24] hover:bg-[#ECEAE5] transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -878,11 +927,11 @@ export function StudentDashboardPage() {
 
             <div className="p-6 space-y-4">
               {activeProfessor.specialties.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {activeProfessor.specialties.map((sp) => (
                     <span
                       key={sp}
-                      className="px-3 py-1 rounded-full bg-[#F5EEFD] text-[#43076E] text-xs font-medium"
+                      className="px-3 py-1 rounded-[8px] border border-[#E7E4E0] bg-white text-[#1F1B24] text-[14px]"
                     >
                       {sp}
                     </span>
@@ -891,40 +940,52 @@ export function StudentDashboardPage() {
               )}
 
               {activeProfessor.bio && (
-                <p className="text-[15px] text-[#4E455F] leading-relaxed">{activeProfessor.bio}</p>
+                <p className="text-[15px] text-[#1F1B24] leading-[1.6]">{activeProfessor.bio}</p>
               )}
 
-              <div className="pt-3 border-t border-[#EFE9F8] space-y-1.5 text-sm text-[#4E455F]">
+              <div className="pt-4 border-t border-[#E7E4E0] space-y-2 text-[14px] text-[#5F5A66]">
                 {activeProfessor.education && (
                   <p>
-                    <strong className="text-[#1A0B2E]">Formación:</strong>{' '}
+                    <strong className="font-medium text-[#1F1B24]">Formación:</strong>{' '}
                     {activeProfessor.education}
                   </p>
                 )}
                 {activeProfessor.experienceYears && (
                   <p>
-                    <strong className="text-[#1A0B2E]">Experiencia:</strong>{' '}
+                    <strong className="font-medium text-[#1F1B24]">Experiencia:</strong>{' '}
                     {activeProfessor.experienceYears}
                   </p>
                 )}
                 {activeProfessor.languages && (
                   <p>
-                    <strong className="text-[#1A0B2E]">Idiomas:</strong>{' '}
+                    <strong className="font-medium text-[#1F1B24]">Idiomas:</strong>{' '}
                     {activeProfessor.languages}
                   </p>
                 )}
                 {activeProfessor.hourlyRateLabel && (
                   <p>
-                    <strong className="text-[#1A0B2E]">Tarifa orientativa:</strong>{' '}
+                    <strong className="font-medium text-[#1F1B24]">Tarifa orientativa:</strong>{' '}
                     {activeProfessor.hourlyRateLabel}
                   </p>
                 )}
               </div>
 
-              <div className="pt-2 flex justify-end">
-                <OrbiButton variant="secondary" size="sm" onClick={() => setActiveProfessor(null)}>
+              <div className="pt-3 flex justify-end gap-3">
+                <PrivateButton
+                  onClick={() => {
+                    const name = activeProfessor.fullName;
+                    setActiveProfessor(null);
+                    if (!studentProfile.hasExploredProfessors) {
+                      updateStudentProfile({ hasExploredProfessors: true });
+                    }
+                    navigate(`/estudiante/explorar?q=${encodeURIComponent(name)}`);
+                  }}
+                >
+                  Ver en Profesores
+                </PrivateButton>
+                <PrivateButton variant="secondary" onClick={() => setActiveProfessor(null)}>
                   Cerrar
-                </OrbiButton>
+                </PrivateButton>
               </div>
             </div>
           </div>

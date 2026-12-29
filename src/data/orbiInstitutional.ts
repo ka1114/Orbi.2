@@ -34,6 +34,8 @@ export interface CommunityFormat {
 export interface InstitutionalFaqItem {
   question: string;
   answer: string;
+  bullets?: Array<{ label: string; text: string }>;
+  outro?: string;
 }
 
 export const ORBI_PILLARS: OrbiPillar[] = [
@@ -275,24 +277,64 @@ export const ORBI_LAWYER_BENEFITS = [
 
 export const ORBI_FAQ: InstitutionalFaqItem[] = [
   {
-    question: '¿Cómo funciona actualmente la plataforma ORBI?',
+    question: '¿Cómo funciona la plataforma ORBI?',
     answer:
-      'ORBI está en fase de preparación y apertura inicial. Ya puedes explorar la arquitectura completa de la plataforma, recorrer los paneles de estudiante y abogado, probar el aula virtual y enviar solicitudes de documentos o configurar tu borrador de perfil.',
+      'ORBI conecta a estudiantes, abogados y personas que buscan servicios jurídicos a través de un entorno digital. La plataforma permite explorar los diferentes espacios disponibles, recorrer los paneles de estudiante y abogado, acceder al aula virtual, gestionar perfiles profesionales y consultar las opciones de formación y servicios jurídicos. También permite enviar solicitudes de asesoría y de elaboración o revisión de documentos legales.',
   },
   {
-    question: '¿Ya hay abogados o profesores disponibles para reservar?',
+    question: '¿Qué servicios puedo encontrar en ORBI?',
     answer:
-      'Todavía no publicamos perfiles ni estadísticas de profesionales porque estamos en proceso de incorporación y verificación. No mostramos información ficticia: a medida que se vinculen abogados reales aparecerán en el directorio.',
+      'En ORBI puedes encontrar diferentes servicios de formación y acompañamiento jurídico, según tus necesidades:',
+    bullets: [
+      {
+        label: 'Clases virtuales:',
+        text: 'aprende directamente con abogados y profesionales del Derecho mediante sesiones individuales.',
+      },
+      {
+        label: 'Asesorías jurídicas:',
+        text: 'recibe orientación y acompañamiento de abogados vinculados a la comunidad ORBI.',
+      },
+      {
+        label: 'Mentorías:',
+        text: 'accede a espacios de orientación académica y profesional.',
+      },
+      {
+        label: 'Elaboración y revisión de documentos:',
+        text: 'solicita la redacción, revisión o asesoría en la elaboración de documentos legales y minutas.',
+      },
+    ],
+    outro:
+      'Estos servicios están dirigidos a estudiantes, abogados y personas del público general que necesiten formación u orientación jurídica.',
   },
   {
     question: '¿Qué puedo ofrecer como abogado en ORBI?',
     answer:
-      'Podrás impartir clases virtuales individuales o grupales, brindar mentorías a estudiantes o colegas, atender asesorías jurídicas y redactar o revisar documentos y minutas.',
+      'Como abogado vinculado a ORBI, puedes compartir tus conocimientos, experiencia y servicios profesionales a través de diferentes modalidades:',
+    bullets: [
+      {
+        label: 'Clases virtuales:',
+        text: 'imparte clases individuales y comparte tus conocimientos en las diferentes áreas del Derecho.',
+      },
+      {
+        label: 'Asesorías jurídicas:',
+        text: 'ofrece orientación y acompañamiento legal a personas que necesiten tus conocimientos profesionales.',
+      },
+      {
+        label: 'Mentorías:',
+        text: 'acompaña a estudiantes y otros profesionales en su desarrollo académico y profesional.',
+      },
+      {
+        label: 'Elaboración y revisión de documentos:',
+        text: 'ofrece servicios de redacción, revisión y asesoría en documentos legales y minutas.',
+      },
+    ],
+    outro:
+      'ORBI te permite conectar con estudiantes y personas interesadas en tus conocimientos y servicios, ampliar tu alcance profesional y desarrollar nuevas oportunidades de trabajo.',
   },
   {
     question: '¿Necesito experiencia previa dictando clases?',
     answer:
-      'No es obligatorio haber sido docente universitario. Valoramos el ejercicio profesional riguroso, la claridad pedagógica y la verificación de tu tarjeta profesional vigente.',
+      'No es obligatorio haber sido docente universitario. En ORBI valoramos el ejercicio profesional riguroso, la capacidad de transmitir conocimientos con claridad y la disposición pedagógica para acompañar el aprendizaje de los estudiantes. También es indispensable contar con una tarjeta profesional vigente, cuya validez será verificada durante el proceso de vinculación.',
   },
 ];
 

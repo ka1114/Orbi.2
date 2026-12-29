@@ -4,7 +4,10 @@ import type {
   LocalAvailabilitySlot,
   LocalClassDraft,
   LocalServiceDraft,
+  PlatformInterestId,
   ScheduledClassItem,
+  ServiceRequestDraft,
+  WorkspaceNotification,
 } from '../services/orbiDataService.ts';
 import type { UserRole } from '../types/orbi.ts';
 
@@ -23,17 +26,38 @@ export interface ProfileMediaInfo {
   size?: number;
 }
 
+export interface ProfileCertificateItem {
+  id: string;
+  title: string;
+  issuer: string;
+  year: string;
+}
+
+export type NonLawyerProfileTrack = 'student' | 'community';
+
 export interface StudentProfileDraft {
+  firstName?: string;
+  lastName?: string;
+  country?: string;
+  timezone?: string;
+  profileTrack?: NonLawyerProfileTrack;
+  communityGoal?: string;
   university: string;
   semester: string;
   city: string;
   bio: string;
   interests: string[];
+  platformInterests: PlatformInterestId[];
   avatarUrl: string;
   avatarFileName: string;
+  hasExploredProfessors?: boolean;
 }
 
 export interface LawyerProfileDraft {
+  firstName?: string;
+  lastName?: string;
+  country?: string;
+  timezone?: string;
   headline: string;
   bio: string;
   specialties: string[];
@@ -42,9 +66,14 @@ export interface LawyerProfileDraft {
   professionalCardNumber: string;
   languages: string;
   hourlyRateLabel: string;
+  hourlyRateCop?: number;
+  classDurationMinutes?: number;
+  certificates?: ProfileCertificateItem[];
+  isVerified?: boolean;
   avatarUrl: string;
   avatarFileName: string;
   introVideoUrl: string;
+  introVideoLink?: string;
   introVideoFileName: string;
   introVideoMime: string;
   introVideoSize: number;
@@ -63,6 +92,8 @@ interface WorkspaceSessionState {
   lawyerProfile: LawyerProfileDraft;
   preferences: WorkspacePreferences;
   documentRequests: DocumentRequestDraft[];
+  serviceRequests: ServiceRequestDraft[];
+  notifications: WorkspaceNotification[];
   scheduledClasses: ScheduledClassItem[];
   lawyerClasses: LocalClassDraft[];
   lawyerServices: LocalServiceDraft[];
@@ -76,6 +107,8 @@ interface SavedAccountSnapshot {
   lawyerProfile: LawyerProfileDraft;
   preferences: WorkspacePreferences;
   documentRequests: DocumentRequestDraft[];
+  serviceRequests?: ServiceRequestDraft[];
+  notifications?: WorkspaceNotification[];
   scheduledClasses?: ScheduledClassItem[];
   lawyerClasses: LocalClassDraft[];
   lawyerServices: LocalServiceDraft[];
@@ -92,8 +125,10 @@ const DEFAULT_STUDENT_PROFILE: StudentProfileDraft = {
   city: '',
   bio: '',
   interests: [],
+  platformInterests: [],
   avatarUrl: '',
   avatarFileName: '',
+  hasExploredProfessors: false,
 };
 
 const DEFAULT_LAWYER_PROFILE: LawyerProfileDraft = {
@@ -132,6 +167,8 @@ const DEFAULT_STATE: WorkspaceSessionState = {
   lawyerProfile: DEFAULT_LAWYER_PROFILE,
   preferences: DEFAULT_PREFERENCES,
   documentRequests: [],
+  serviceRequests: [],
+  notifications: [],
   scheduledClasses: [],
   lawyerClasses: [],
   lawyerServices: [],
@@ -164,6 +201,8 @@ function writeAccountSnapshot(emailKey: string, state: WorkspaceSessionState) {
       lawyerProfile: state.lawyerProfile,
       preferences: state.preferences,
       documentRequests: state.documentRequests,
+      serviceRequests: state.serviceRequests,
+      notifications: state.notifications,
       scheduledClasses: state.scheduledClasses,
       lawyerClasses: state.lawyerClasses,
       lawyerServices: state.lawyerServices,
@@ -190,6 +229,8 @@ function hydrateStateFromSnapshot(
     lawyerProfile: { ...DEFAULT_LAWYER_PROFILE, ...(snap.lawyerProfile ?? {}) },
     preferences: { ...DEFAULT_PREFERENCES, ...(snap.preferences ?? {}) },
     documentRequests: Array.isArray(snap.documentRequests) ? snap.documentRequests : [],
+    serviceRequests: Array.isArray(snap.serviceRequests) ? snap.serviceRequests : [],
+    notifications: Array.isArray(snap.notifications) ? snap.notifications : [],
     scheduledClasses: Array.isArray(snap.scheduledClasses) ? snap.scheduledClasses : [],
     lawyerClasses: Array.isArray(snap.lawyerClasses) ? snap.lawyerClasses : [],
     lawyerServices: Array.isArray(snap.lawyerServices) ? snap.lawyerServices : [],
@@ -214,6 +255,8 @@ function loadInitialState(): WorkspaceSessionState {
       lawyerProfile: { ...DEFAULT_LAWYER_PROFILE, ...(parsed.lawyerProfile ?? {}) },
       preferences: { ...DEFAULT_PREFERENCES, ...(parsed.preferences ?? {}) },
       documentRequests: Array.isArray(parsed.documentRequests) ? parsed.documentRequests : [],
+      serviceRequests: Array.isArray(parsed.serviceRequests) ? parsed.serviceRequests : [],
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       scheduledClasses: Array.isArray(parsed.scheduledClasses) ? parsed.scheduledClasses : [],
       lawyerClasses: Array.isArray(parsed.lawyerClasses) ? parsed.lawyerClasses : [],
       lawyerServices: Array.isArray(parsed.lawyerServices) ? parsed.lawyerServices : [],
@@ -238,7 +281,10 @@ interface AuthContextValue {
   lawyerProfile: LawyerProfileDraft;
   preferences: WorkspacePreferences;
   documentRequests: DocumentRequestDraft[];
+  serviceRequests: ServiceRequestDraft[];
+  notifications: WorkspaceNotification[];
   scheduledClasses: ScheduledClassItem[];
+  unreadMessagesCount: number;
   lawyerClasses: LocalClassDraft[];
   lawyerServices: LocalServiceDraft[];
   lawyerAvailability: LocalAvailabilitySlot[];
@@ -250,6 +296,13 @@ interface AuthContextValue {
   updatePreferences: (patch: Partial<WorkspacePreferences>) => void;
   addDocumentRequest: (draft: Omit<DocumentRequestDraft, 'id' | 'createdAt' | 'status'>) => DocumentRequestDraft;
   removeDocumentRequest: (id: string) => void;
+  addServiceRequest: (draft: Omit<ServiceRequestDraft, 'id' | 'createdAt' | 'status'>) => ServiceRequestDraft;
+  removeServiceRequest: (id: string) => void;
+  bookClass: (item: Omit<ScheduledClassItem, 'id' | 'status'>) => ScheduledClassItem;
+  cancelScheduledClass: (id: string) => void;
+  addNotification: (item: Omit<WorkspaceNotification, 'id' | 'isRead' | 'createdAt'>) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
   addLawyerClass: (draft: Omit<LocalClassDraft, 'id'>) => void;
   removeLawyerClass: (id: string) => void;
   addLawyerService: (draft: Omit<LocalServiceDraft, 'id'>) => void;
@@ -359,6 +412,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addNotification = useCallback(
+    (item: Omit<WorkspaceNotification, 'id' | 'isRead' | 'createdAt'>) => {
+      setState((prev) => {
+        if (item.eventKey && prev.notifications.some((n) => n.eventKey === item.eventKey)) {
+          return prev;
+        }
+        const next: WorkspaceNotification = {
+          ...item,
+          id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          isRead: false,
+          createdAt: new Date().toISOString(),
+        };
+        return {
+          ...prev,
+          notifications: [next, ...prev.notifications].slice(0, 40),
+        };
+      });
+    },
+    [],
+  );
+
+  const markNotificationRead = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+    }));
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, isRead: true })),
+    }));
+  }, []);
+
   const addDocumentRequest = useCallback(
     (draft: Omit<DocumentRequestDraft, 'id' | 'createdAt' | 'status'>): DocumentRequestDraft => {
       const next: DocumentRequestDraft = {
@@ -367,9 +455,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
         status: 'Registrada en sesión local',
       };
+      const ntf: WorkspaceNotification = {
+        id: `ntf-doc-${Date.now()}`,
+        eventKey: `doc-created-${next.id}`,
+        category: 'document',
+        title: 'Solicitud documental registrada',
+        detail: `${next.title} (${next.documentType}).`,
+        linkUrl: '/estudiante/mi-actividad?tab=solicitudes',
+        isRead: false,
+        createdAt: next.createdAt,
+      };
       setState((prev) => ({
         ...prev,
         documentRequests: [next, ...prev.documentRequests],
+        notifications: [ntf, ...prev.notifications].slice(0, 40),
       }));
       return next;
     },
@@ -381,6 +480,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       documentRequests: prev.documentRequests.filter((item) => item.id !== id),
     }));
+  }, []);
+
+  const addServiceRequest = useCallback(
+    (draft: Omit<ServiceRequestDraft, 'id' | 'createdAt' | 'status'>): ServiceRequestDraft => {
+      const next: ServiceRequestDraft = {
+        ...draft,
+        id: `srvreq-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        status: 'Registrada',
+      };
+      const ntf: WorkspaceNotification = {
+        id: `ntf-srv-${Date.now()}`,
+        eventKey: `srv-created-${next.id}`,
+        category: 'service',
+        title: 'Solicitud de servicio registrada',
+        detail: `${next.categoryTitle}: ${next.title}.`,
+        linkUrl: '/estudiante/mi-actividad?tab=solicitudes',
+        isRead: false,
+        createdAt: next.createdAt,
+      };
+      setState((prev) => ({
+        ...prev,
+        serviceRequests: [next, ...prev.serviceRequests],
+        notifications: [ntf, ...prev.notifications].slice(0, 40),
+      }));
+      return next;
+    },
+    [],
+  );
+
+  const removeServiceRequest = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      serviceRequests: prev.serviceRequests.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const bookClass = useCallback(
+    (item: Omit<ScheduledClassItem, 'id' | 'status'>): ScheduledClassItem => {
+      const next: ScheduledClassItem = {
+        ...item,
+        id: `book-${Date.now()}`,
+        status: 'Confirmada',
+      };
+      const ntf: WorkspaceNotification = {
+        id: `ntf-cls-${Date.now()}`,
+        eventKey: `class-booked-${next.id}`,
+        category: 'class',
+        title: 'Clase confirmada',
+        detail: `${next.title} con ${next.professorName} (${next.date} · ${next.startTime}).`,
+        linkUrl: '/estudiante/mi-actividad?tab=clases',
+        isRead: false,
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        scheduledClasses: [next, ...prev.scheduledClasses],
+        notifications: [ntf, ...prev.notifications].slice(0, 40),
+      }));
+      return next;
+    },
+    [],
+  );
+
+  const cancelScheduledClass = useCallback((id: string) => {
+    setState((prev) => {
+      const target = prev.scheduledClasses.find((c) => c.id === id);
+      if (!target) return prev;
+      const ntf: WorkspaceNotification = {
+        id: `ntf-cancel-${Date.now()}`,
+        eventKey: `class-cancelled-${id}`,
+        category: 'class',
+        title: 'Reserva cancelada',
+        detail: `Cancelaste tu clase «${target.title}» (${target.date} · ${target.startTime}).`,
+        linkUrl: '/estudiante/mi-actividad?tab=clases',
+        isRead: false,
+        createdAt: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        scheduledClasses: prev.scheduledClasses.map((c) =>
+          c.id === id ? { ...c, status: 'Cancelada' } : c,
+        ),
+        notifications: [ntf, ...prev.notifications].slice(0, 40),
+      };
+    });
   }, []);
 
   const addLawyerClass = useCallback((draft: Omit<LocalClassDraft, 'id'>) => {
@@ -442,7 +627,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lawyerProfile: state.lawyerProfile,
         preferences: state.preferences,
         documentRequests: state.documentRequests,
+        serviceRequests: state.serviceRequests,
+        notifications: state.notifications,
         scheduledClasses: state.scheduledClasses,
+        unreadMessagesCount: 0,
         lawyerClasses: state.lawyerClasses,
         lawyerServices: state.lawyerServices,
         lawyerAvailability: state.lawyerAvailability,
@@ -454,6 +642,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         updatePreferences,
         addDocumentRequest,
         removeDocumentRequest,
+        addServiceRequest,
+        removeServiceRequest,
+        bookClass,
+        cancelScheduledClass,
+        addNotification,
+        markNotificationRead,
+        markAllNotificationsRead,
         addLawyerClass,
         removeLawyerClass,
         addLawyerService,

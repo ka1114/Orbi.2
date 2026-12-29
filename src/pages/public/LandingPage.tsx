@@ -413,31 +413,63 @@ export function LandingPage() {
             </h2>
           </div>
 
-          <div className="divide-y divide-[#E6DDF5] border-t border-b border-[#E6DDF5] bg-white px-6 rounded-[5px]">
+          <div className="divide-y divide-[#E6DDF5] border-t border-b border-[#E6DDF5] bg-white px-5 sm:px-7 rounded-[6px]">
             {ORBI_FAQ.map((item, idx) => {
               const isOpen = openFaq === idx;
               const panelId = `landing-faq-panel-${idx}`;
+              const triggerId = `landing-faq-trigger-${idx}`;
               return (
-                <div key={item.question} className="py-4">
+                <div key={item.question} className="py-5">
                   <button
+                    id={triggerId}
                     type="button"
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer rounded-[4px] py-0.5"
+                    className="w-full flex items-center justify-between gap-4 text-left cursor-pointer rounded-[4px] py-0.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B6CE8]/50"
                   >
-                    <span className="text-[15.5px] font-medium text-[#1A0B2E]">{item.question}</span>
+                    <span className="font-display text-[17px] sm:text-[18px] font-medium text-[#1A0B2E] group-hover:text-[#43076E] transition-colors leading-[1.35]">
+                      {item.question}
+                    </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-[#55087C] shrink-0 transition-transform duration-150 ${
+                      className={`w-4 h-4 text-[#55087C] shrink-0 transition-transform duration-200 ease-out ${
                         isOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
-                  {isOpen && (
-                    <p id={panelId} className="mt-2.5 text-[15px] text-[#4E455F] leading-[1.68]">
-                      {item.answer}
-                    </p>
-                  )}
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={triggerId}
+                    className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="pt-3 pr-2 sm:pr-6 space-y-3 text-[15px] text-[#4E455F] leading-[1.7]">
+                        <p>{item.answer}</p>
+                        {item.bullets && item.bullets.length > 0 && (
+                          <ul className="space-y-2 pl-1">
+                            {item.bullets.map((bullet) => (
+                              <li key={bullet.label} className="flex items-start gap-2.5">
+                                <span
+                                  className="mt-2.5 w-1.5 h-1.5 rounded-full bg-[#8B6CE8] shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  <strong className="font-semibold text-[#1A0B2E]">
+                                    {bullet.label}
+                                  </strong>{' '}
+                                  {bullet.text}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {item.outro && <p>{item.outro}</p>}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               );
             })}

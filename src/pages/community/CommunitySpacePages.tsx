@@ -64,10 +64,12 @@ export function CommunitySpacesGrid({
   basePath,
   onNavigate,
   columns = 'four',
+  spaces = COMMUNITY_SPACES,
 }: {
   basePath: '/comunidad' | '/estudiante/comunidad';
   onNavigate: (to: string) => void;
   columns?: 'four' | 'two';
+  spaces?: CommunitySpaceDefinition[];
 }) {
   return (
     <div
@@ -75,7 +77,7 @@ export function CommunitySpacesGrid({
         columns === 'four' ? 'sm:grid-cols-2 lg:grid-cols-4' : 'md:grid-cols-2'
       } gap-4`}
     >
-      {COMMUNITY_SPACES.map((space) => (
+      {spaces.map((space) => (
         <button
           key={space.slug}
           type="button"
@@ -426,7 +428,7 @@ export function CommunitySpaceDetailPage({
       <div className="space-y-6">
         <OrbiPageHeader
           breadcrumb={[
-            { label: basePath === '/estudiante/comunidad' ? 'Resumen' : 'Inicio', to: basePath === '/estudiante/comunidad' ? '/estudiante' : '/' },
+            { label: basePath === '/estudiante/comunidad' ? 'Home' : 'Inicio', to: basePath === '/estudiante/comunidad' ? '/estudiante' : '/' },
             { label: 'Comunidad', to: basePath },
             { label: 'Espacio no encontrado' },
           ]}
@@ -465,7 +467,7 @@ export function CommunitySpaceDetailPage({
         breadcrumb={
           basePath === '/estudiante/comunidad'
             ? [
-                { label: 'Resumen', to: '/estudiante' },
+                { label: 'Home', to: '/estudiante' },
                 { label: 'Comunidad', to: '/estudiante/comunidad' },
                 { label: space.shortTitle },
               ]

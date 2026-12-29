@@ -27,8 +27,7 @@ import {
   OrbiSegmentedTabs,
   OrbiWorkspaceBanner,
 } from '../../components/ui/OrbiPrimitives.tsx';
-import { LawyerVideoField } from '../../components/profile/LawyerVideoField.tsx';
-import { ProfilePhotoField } from '../../components/profile/ProfilePhotoField.tsx';
+import { OrbiProfileEditor } from '../../components/profile/OrbiProfileEditor.tsx';
 import {
   ProfileHeaderOrbitalAccent,
   TileOrbitalAccent,
@@ -628,7 +627,7 @@ export function LawyerRequestsPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Solicitudes' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Solicitudes' }]}
         onNavigate={navigate}
         kicker="Gestión académica"
         title="Solicitudes recibidas"
@@ -704,7 +703,7 @@ export function LawyerAgendaPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Agenda' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Agenda' }]}
         onNavigate={navigate}
         kicker="Gestión académica"
         title="Agenda y disponibilidad"
@@ -854,7 +853,7 @@ export function LawyerStudentsPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Estudiantes' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Estudiantes' }]}
         onNavigate={navigate}
         kicker="Gestión académica"
         title="Estudiantes"
@@ -915,7 +914,7 @@ export function LawyerClassesPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Mis clases' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Mis clases' }]}
         onNavigate={navigate}
         kicker="Gestión académica"
         title="Mis clases y tutorías"
@@ -1118,7 +1117,7 @@ export function LawyerServicesPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Servicios' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Servicios' }]}
         onNavigate={navigate}
         kicker="Servicios y comunicación"
         title="Mis servicios jurídicos"
@@ -1291,7 +1290,7 @@ export function LawyerDocumentsPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Documentos' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Documentos' }]}
         onNavigate={navigate}
         kicker="Servicios y comunicación"
         title="Gestión de documentos jurídicos"
@@ -1338,7 +1337,7 @@ export function LawyerMessagesPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Mensajes' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Mensajes' }]}
         onNavigate={navigate}
         kicker="Servicios y comunicación"
         title="Mensajes"
@@ -1369,383 +1368,7 @@ export function LawyerMessagesPage() {
 /* 9. /abogado/perfil                                                  */
 /* ------------------------------------------------------------------ */
 export function LawyerProfilePage() {
-  const { user, lawyerProfile, updateLawyerProfile, updateDisplayName } = useAuth();
-  const { navigate } = useRouter();
-  const [fullName, setFullName] = useState(user.fullName);
-  const [headline, setHeadline] = useState(lawyerProfile.headline);
-  const [education, setEducation] = useState(lawyerProfile.education);
-  const [professionalCardNumber, setProfessionalCardNumber] = useState(
-    lawyerProfile.professionalCardNumber,
-  );
-  const [experienceYears, setExperienceYears] = useState(lawyerProfile.experienceYears);
-  const [languages, setLanguages] = useState(lawyerProfile.languages);
-  const [hourlyRateLabel, setHourlyRateLabel] = useState(lawyerProfile.hourlyRateLabel);
-  const [bio, setBio] = useState(lawyerProfile.bio);
-  const [specialties, setSpecialties] = useState<string[]>(lawyerProfile.specialties);
-  const [saved, setSaved] = useState(false);
-
-  const completedFields = [
-    fullName.trim(),
-    headline.trim(),
-    education.trim(),
-    professionalCardNumber.trim(),
-    specialties.length > 0 ? 'ok' : '',
-  ].filter(Boolean).length;
-
-  const toggleSpecialty = (area: string) => {
-    setSpecialties((prev) =>
-      prev.includes(area) ? prev.filter((item) => item !== area) : [...prev, area],
-    );
-  };
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (fullName.trim()) {
-      updateDisplayName(fullName.trim());
-    }
-    updateLawyerProfile({
-      headline,
-      education,
-      professionalCardNumber,
-      experienceYears,
-      languages,
-      hourlyRateLabel,
-      bio,
-      specialties,
-    });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  };
-
-  const previewInitials = (() => {
-    const parts = (fullName.trim() || 'AB').split(/\s+/).filter(Boolean);
-    return parts.length > 1
-      ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
-      : parts[0].slice(0, 2).toUpperCase();
-  })();
-
-  return (
-    <div className="space-y-6">
-      <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Perfil' }]}
-        onNavigate={navigate}
-        title="Perfil de abogado"
-        subtitle="Tu foto, video de presentación y credenciales."
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 space-y-6">
-          {/* Profile Photo Panel */}
-          <OrbiPanel>
-            <ProfilePhotoField
-              displayName={fullName || user.fullName}
-              fallbackInitials="AB"
-              avatarUrl={lawyerProfile.avatarUrl}
-              avatarFileName={lawyerProfile.avatarFileName}
-              onSave={(media) =>
-                updateLawyerProfile({
-                  avatarUrl: media?.url ?? '',
-                  avatarFileName: media?.fileName ?? '',
-                })
-              }
-            />
-          </OrbiPanel>
-
-          {/* Exclusive Presentation Video Section (Lawyers ONLY) */}
-          <OrbiPanel
-            title="Video de presentación"
-            action={
-              lawyerProfile.introVideoUrl ? (
-                <span className="text-sm font-medium text-[#55087C]">Publicado en tu ficha</span>
-              ) : undefined
-            }
-          >
-            <LawyerVideoField
-              videoUrl={lawyerProfile.introVideoUrl}
-              videoFileName={lawyerProfile.introVideoFileName}
-              videoSize={lawyerProfile.introVideoSize}
-              onSave={(media) =>
-                updateLawyerProfile({
-                  introVideoUrl: media?.url ?? '',
-                  introVideoFileName: media?.fileName ?? '',
-                  introVideoMime: media?.mimeType ?? '',
-                  introVideoSize: media?.size ?? 0,
-                })
-              }
-            />
-          </OrbiPanel>
-
-          {/* Professional Credentials Form */}
-          <OrbiPanel>
-            <div className="mb-6 pb-5 border-b border-[#EFE9F8]">
-              <OrbiProgressBar
-                completed={completedFields}
-                total={5}
-                label="Progreso de tu ficha"
-              />
-            </div>
-
-            <form onSubmit={handleSave} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <label htmlFor="lw-fullname" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Nombre completo
-                  </label>
-                  <input
-                    id="lw-fullname"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Tu nombre profesional"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="lw-headline" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Titular o enfoque
-                  </label>
-                  <input
-                    id="lw-headline"
-                    type="text"
-                    value={headline}
-                    onChange={(e) => setHeadline(e.target.value)}
-                    placeholder="Ej. Abogado en Derecho Laboral"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="lw-education" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Formación académica
-                  </label>
-                  <input
-                    id="lw-education"
-                    type="text"
-                    value={education}
-                    onChange={(e) => setEducation(e.target.value)}
-                    placeholder="Universidad y posgrados"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="lw-card" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Tarjeta profesional
-                  </label>
-                  <input
-                    id="lw-card"
-                    type="text"
-                    value={professionalCardNumber}
-                    onChange={(e) => setProfessionalCardNumber(e.target.value)}
-                    placeholder="Número de registro"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="lw-exp" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Experiencia
-                  </label>
-                  <input
-                    id="lw-exp"
-                    type="text"
-                    value={experienceYears}
-                    onChange={(e) => setExperienceYears(e.target.value)}
-                    placeholder="Ej. 5 años"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="lw-rate" className="text-[15px] font-medium text-[#1A0B2E]">
-                    Tarifa base por hora
-                  </label>
-                  <input
-                    id="lw-rate"
-                    type="text"
-                    value={hourlyRateLabel}
-                    onChange={(e) => setHourlyRateLabel(e.target.value)}
-                    placeholder="Ej. $90.000 COP / hora"
-                    className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="lw-lang" className="text-[15px] font-medium text-[#1A0B2E]">
-                  Idiomas
-                </label>
-                <input
-                  id="lw-lang"
-                  type="text"
-                  value={languages}
-                  onChange={(e) => setLanguages(e.target.value)}
-                  placeholder="Ej. Español, Inglés"
-                  className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="lw-bio" className="text-[15px] font-medium text-[#1A0B2E]">
-                  Biografía breve
-                </label>
-                <textarea
-                  id="lw-bio"
-                  rows={4}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder="Trayectoria y metodología de enseñanza..."
-                  className="orbi-input w-full px-4 py-3 text-[16px] text-[#1A0B2E]"
-                />
-              </div>
-
-              <fieldset className="space-y-2.5">
-                <legend className="text-[15px] font-medium text-[#1A0B2E]">Especialidades</legend>
-                <div className="flex flex-wrap gap-2">
-                  {LEGAL_AREAS.filter((a) => a !== 'Todas').map((area) => {
-                    const active = specialties.includes(area);
-                    return (
-                      <button
-                        key={area}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleSpecialty(area)}
-                        className={`px-3.5 py-2 text-sm rounded-[8px] border transition-all duration-150 cursor-pointer ${
-                          active
-                            ? 'bg-gradient-to-b from-[#4F0A82] to-[#3B0663] text-white border-transparent shadow-[0_6px_14px_-8px_rgba(67,7,110,0.45)]'
-                            : 'bg-white text-[#4E455F] border-[#E2D7F3] hover:border-[#8B6CE8] shadow-[0_2px_6px_-4px_rgba(43,4,79,0.08)]'
-                        }`}
-                      >
-                        {area}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <OrbiButton type="submit">
-                  <UserCircle className="w-4 h-4" />
-                  Guardar perfil
-                </OrbiButton>
-                {saved && (
-                  <span role="status" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#43076E]">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Cambios guardados
-                  </span>
-                )}
-              </div>
-            </form>
-          </OrbiPanel>
-        </div>
-
-        {/* Live Dynamic Public Profile Preview */}
-        <OrbiPanel
-          variant="elevated"
-          className="lg:col-span-5 lg:sticky lg:top-24 overflow-hidden"
-          noPadding
-        >
-          {/* Subtle tinted orbital header inside preview card */}
-          <div className="relative overflow-hidden bg-gradient-to-br from-[#F6F0FE] via-[#FAF7FF] to-[#FFFFFF] px-6 pt-6 pb-5 border-b border-[#EFE9F8]">
-            <ProfileHeaderOrbitalAccent />
-            <div className="relative z-10 space-y-4">
-              <div>
-                <p className="text-sm font-medium text-[#7D6AB5]">Vista pública</p>
-                <h2 className="font-display text-[22px] sm:text-[24px] font-semibold text-[#1A0B2E] leading-[1.24] tracking-[-0.018em]">
-                  Tu ficha
-                </h2>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white bg-[#F3ECFC] text-[#43076E] flex items-center justify-center shrink-0 shadow-[0_10px_22px_-10px_rgba(67,7,110,0.34)]">
-                  {lawyerProfile.avatarUrl ? (
-                    <img
-                      src={lawyerProfile.avatarUrl}
-                      alt={`Fotografía de ${fullName || 'abogado'}`}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  ) : (
-                    <span className="font-display text-[20px] font-semibold select-none">
-                      {previewInitials}
-                    </span>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-display text-[22px] font-semibold leading-[1.2] tracking-[-0.018em] text-[#1A0B2E] truncate">
-                    {fullName.trim() || 'Nombre pendiente'}
-                  </p>
-                  <p className="text-[15px] text-[#55087C] mt-0.5">
-                    {headline.trim() || 'Titular pendiente'}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-6 space-y-4">
-            {lawyerProfile.introVideoUrl && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-[#43076E]">Video de presentación</p>
-                <div className="overflow-hidden rounded-[12px] border border-[#DFD2F2] bg-[#160728] shadow-[0_14px_28px_-18px_rgba(22,7,40,0.48)]">
-                  <video
-                    key={lawyerProfile.introVideoUrl}
-                    src={lawyerProfile.introVideoUrl}
-                    controls
-                    preload="metadata"
-                    playsInline
-                    className="w-full max-h-[240px] object-contain bg-[#160728]"
-                  />
-                </div>
-              </div>
-            )}
-
-            <p className="text-[15px] text-[#4E455F] leading-[1.6]">
-              {bio.trim() || 'Tu biografía aparecerá aquí.'}
-            </p>
-
-            {specialties.length > 0 && (
-              <p className="text-sm font-medium text-[#55087C]">
-                {specialties.join(' · ')}
-              </p>
-            )}
-
-            <div className="pt-4 border-t border-[#EFE9F8] space-y-2 text-[15px] text-[#4E455F]">
-              <p>
-                <strong className="text-[#1A0B2E]">Formación:</strong>{' '}
-                {education.trim() || 'Sin definir'}
-              </p>
-              <p>
-                <strong className="text-[#1A0B2E]">Experiencia:</strong>{' '}
-                {experienceYears.trim() || 'Sin definir'}
-              </p>
-              <p>
-                <strong className="text-[#1A0B2E]">Tarjeta:</strong>{' '}
-                {professionalCardNumber.trim() || 'Pendiente'}
-              </p>
-              <p>
-                <strong className="text-[#1A0B2E]">Tarifa:</strong>{' '}
-                {hourlyRateLabel.trim() || 'Por definir'}
-              </p>
-            </div>
-
-            <div className="pt-2">
-              <OrbiButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="w-full"
-                onClick={() => navigate('/profesores')}
-              >
-                Ver vista pública en Profesores
-                <ArrowUpRight className="w-4 h-4" />
-              </OrbiButton>
-            </div>
-          </div>
-        </OrbiPanel>
-      </div>
-    </div>
-  );
+  return <OrbiProfileEditor mode="lawyer" />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1758,7 +1381,7 @@ export function LawyerSettingsPage() {
   return (
     <div className="space-y-6">
       <OrbiPageHeader
-        breadcrumb={[{ label: 'Resumen', to: '/abogado' }, { label: 'Configuración' }]}
+        breadcrumb={[{ label: 'Home', to: '/abogado' }, { label: 'Configuración' }]}
         onNavigate={navigate}
         kicker="Cuenta profesional"
         title="Configuración del panel abogado"
